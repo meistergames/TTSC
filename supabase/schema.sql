@@ -332,4 +332,67 @@ grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
 -- tell the API layer about new tables and columns right away
+-- ---------- player ratings after a match ----------
+-- Everyone in the club rates the players who played (1–10). Open from 100 minutes after kick-off (or once the
+-- score is in) until three days after kick-off. Then the best average is player of the match; ties are broken by
+-- goals, assists, minutes, then fewer cards (red counts double). Single ratings: only the rater, coaches and admin.
+create table if not exists public.match_ratings (
+  event_id uuid not null references public.events (id) on delete cascade,
+  rater_id uuid not null references public.profiles (id) on delete cascade,
+  player_id uuid not null references public.profiles (id) on delete cascade,
+  rating smallint not null check (rating between 1 and 10),
+  created_at timestamptz not null default now(),
+  primary key (event_id, rater_id, player_id)
+);
+alter table public.match_ratings enable row level security;
+
+create or replace function public.kickoff(e public.events) returns timestamptz language sql stable as $$
+  select (e.date + coalesce(e.time, time '15:00'))::timestamp at time zone 'Europe/Berlin' $$;
+create or replace function public.rating_open(eid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from events e where e.id = eid and e.type = 'match'
+    and (now() >= public.kickoff(e) + interval '100 minutes' or e.result_us is not null)
+    and now() < public.kickoff(e) + interval '3 days') $$;
+
+drop policy if exists ratings_read on public.match_ratings;
+create policy ratings_read on public.match_ratings for select using (rater_id = auth.uid() or public.is_coach() or public.is_admin());
+drop policy if exists ratings_add on public.match_ratings;
+create policy ratings_add on public.match_ratings for insert with check (
+  rater_id = auth.uid() and public.is_club() and public.rating_open(event_id)
+  and exists (select 1 from public.profiles p where p.id = player_id and (p.role = 'player' or p.plays)));
+drop policy if exists ratings_change on public.match_ratings;
+create policy ratings_change on public.match_ratings for update using (rater_id = auth.uid() and public.rating_open(event_id))
+  with check (rater_id = auth.uid() and public.rating_open(event_id));
+
+-- who can be rated: who played (coach's match report), else who said yes, else everyone who plays
+create or replace function public.rating_candidates(eid uuid) returns table (player_id uuid, name text, num int)
+language sql stable security definer set search_path = public as $$
+  with st as (select ms.player_id from match_stats ms where ms.event_id = eid and ms.minutes > 0),
+       rs as (select r.player_id from rsvps r where r.event_id = eid and r.status = 'yes')
+  select p.id, p.name, p.num from profiles p
+  where public.is_club() and (p.role = 'player' or p.plays)
+    and case when exists (select 1 from st) then p.id in (select player_id from st)
+             when exists (select 1 from rs) then p.id in (select player_id from rs)
+             else true end
+  order by p.num $$;
+
+-- for everyone in the club: how many rated, and once closed the player(s) of the match and my own average (from 3 ratings)
+create or replace function public.rating_summary()
+returns table (event_id uuid, raters int, closed boolean, motm uuid, motm_name text, motm_avg numeric, my_avg numeric)
+language sql stable security definer set search_path = public as $$
+  with ev as (select e.id, now() >= public.kickoff(e) + interval '3 days' as closed from events e
+              where e.type = 'match' and exists (select 1 from match_ratings r where r.event_id = e.id)),
+  a as (select r.event_id, r.player_id, avg(r.rating) av, count(*) n from match_ratings r group by 1, 2),
+  w as (select a.*, rank() over (partition by a.event_id order by round(a.av, 2) desc, coalesce(ms.goals, 0) desc, coalesce(ms.assists, 0) desc,
+          coalesce(ms.minutes, 0) desc, coalesce(ms.yellow, 0) + 2 * coalesce(ms.red, 0) asc) rk
+        from a left join match_stats ms on ms.event_id = a.event_id and ms.player_id = a.player_id)
+  select ev.id, (select count(distinct r.rater_id)::int from match_ratings r where r.event_id = ev.id), ev.closed,
+         w.player_id, p.name, round(w.av, 1),
+         case when ev.closed then (select round(x.av, 1) from a x where x.event_id = ev.id and x.player_id = auth.uid() and x.n >= 3) end
+  from ev left join w on w.event_id = ev.id and w.rk = 1 and ev.closed
+          left join profiles p on p.id = w.player_id
+  where public.is_club() $$;
+revoke execute on function public.rating_summary() from anon;
+revoke execute on function public.rating_candidates(uuid) from anon;
+
 notify pgrst, 'reload schema';

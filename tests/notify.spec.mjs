@@ -49,5 +49,10 @@ check(r.every(x => x.url === '#/ev/t1'), 'only events within two days, no club e
 r = plan({ type: 'test', profiles: P });
 check(to(r) === 'a' && r[0].body === 'Bildirimler çalışıyor!', 'test goes to admins only');
 
+// score is in: everyone in the club who has not rated yet, a club member included, never a pending person
+r = plan({ type: 'rate', rows: [{ id: 'm1', type: 'match', opponent: 'SV Test', result_us: 3, result_them: 1 }], profiles: [...P, { id: 'm', name: 'Fan', role: 'member', lang: 'de' }], raters: ['p1', 'b'] });
+check(to(r) === 'a,c,d,m,p2', 'rate goes to all who have not rated yet');
+check(r.find(x => x.to === 'p2').title === 'Maç bitti: TTSC 3:1 SV Test' && r.find(x => x.to === 'm').url === '#/ev/m1', 'rate text and link');
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');

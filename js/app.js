@@ -70,6 +70,7 @@ const IC = {
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7',
   down: 'M12 4v11M8 11l4 4 4-4M5 19h14',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
+  star: 'M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z',
 };
 const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 
@@ -217,6 +218,8 @@ function viewHome(_, u) {
   let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${next ? eventCard(next, u, true, true) : ''}</section>`;
   // modules first, as one block of four per row; staff modules have a grey icon
   const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
+  const due = S.rateDue();
+  if (due) html += `<a class="card notice rate-due" href="#/ev/${due.id}"><span class="notice-ic">${ic('star')}</span><span class="grow"><b>${t('rate_players')}</b><small>${evTitle(due)}${due.result ? ` · ${due.result.us}:${due.result.them}` : ''}</small></span><span class="chev">›</span></a>`;
   html += `<div class="grid mods">${MODS.filter(m => S.can(u, m.k)).map(tile).join('')}</div>`;
   if (S.isAdmin(u) && S.pendingUsers().length) html += `<a class="card notice" href="#/members"><span class="dot"></span><b>${t('pending_n', { n: S.pendingUsers().length })}</b><span class="chev">›</span></a>`;
   if (S.isPlaying(u)) {
@@ -275,11 +278,44 @@ function viewCal(_, u) {
 }
 
 // ---------- event detail ----------
+// player ratings: rate while open; once closed, player of the match for all, own average for the player,
+// the full table for coaches and the admin
+const localDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function rateBlock(e, u) {
+  const st = S.rateSummary(e.id); if (!st || (!st.open && !st.closed)) return '';
+  const mine = Object.keys(S.myRatings(e.id)).length, full = S.isCoach(u) || S.isAdmin(u);
+  let h = '';
+  if (st.closed && st.motm.length) h += `<section class="card motm"><span class="motm-ic">${ic('star')}</span><div class="grow"><small>${t('motm')}</small>
+      <b>${st.motm.map(m => esc(m.name)).join(' · ')}</b><span class="small muted">Ø ${st.motm[0].avg} · ${t('raters_n', { n: st.raters })}</span></div></section>`;
+  if (st.open) h += `<button class="btn ${mine ? '' : 'primary'} block" data-act="rate" data-eid="${e.id}">${ic('star')} ${mine ? t('rate_edit') : t('rate_players')}</button>
+      <p class="small muted center rate-info">${t('rate_info', { n: st.raters, until: fmtDate(localDay(st.closes)) })}</p>`;
+  if (st.closed && st.myAvg != null) h += `<div class="card my-rate">${t('my_rating')} <b>Ø ${st.myAvg}</b></div>`;
+  if (full) { const tb = S.rateTable(e.id);
+    if (tb.length) h += `<div class="sec-t">${t('ratings_table')} <small class="muted">${t('only_coach_admin')}</small></div><section class="card list">${tb.map(x => { const p = S.user(x.pid); return p ? `<a class="row" href="#/p/${p.id}">${avatar(p, 'sm')}<span class="grow">${esc(p.name)}</span><b>Ø ${x.avg}</b><small class="muted">&nbsp;${x.n}×</small></a>` : ''; }).join('')}</section>`; }
+  return h;
+}
+async function rateSheet(eid) {
+  const e = S.event(eid), mine = S.myRatings(eid);
+  let list = [];
+  try { list = await S.rateCandidates(eid); } catch (err) { toast(t('rate_closed')); return; }
+  const opt = v => `<option value="">–</option>${[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => `<option value="${n}" ${v === n ? 'selected' : ''}>${n}</option>`).join('')}`;
+  sheet(`<h3>${t('rate_players')}</h3><p class="small muted">${evTitle(e)} · ${fmtDate(e.date)}${e.result ? ` · ${e.result.us}:${e.result.them}` : ''}</p><p class="small muted">${t('rate_hint')}</p>
+    <section class="card list rate-list">${list.map(p => `<label class="row"><span class="num">${p.num || ''}</span><span class="grow">${esc(p.name)}</span><select class="rate-sel" data-pid="${p.id}" aria-label="${esc(p.name)}">${opt(mine[p.id])}</select></label>`).join('')}</section>
+    ${btns('rok2')}`, el => {
+    $('#rok2', el).onclick = () => {
+      const map = {}; el.querySelectorAll('.rate-sel').forEach(s => { if (s.value) map[s.dataset.pid] = +s.value; });
+      if (!Object.keys(map).length) { toast(t('rate_none')); return; }
+      S.saveRatings(eid, map); closeSheet(); toast(t('rate_saved')); render();
+    };
+  });
+}
+
 function viewEvent(id, u) {
   const e = S.event(id); if (!e) return `<div class="card empty">–</div>`;
   const past = S.isPast(e), coach = S.isCoach(u);
   let html = eventCard(e, u, true);
   if (e.note) html += `<div class="card small">${esc(e.note)}</div>`;
+  html += rateBlock(e, u);
   if (past && e.type !== 'event' && S.isPlaying(u) && S.attended(e.id, u.id)) {
     const s = S.selfOf(u.id, e.id);
     html += `<button class="btn block" data-act="self" data-eid="${e.id}">${ic('pen')} ${t('to_assess')}${s ? ' · ' + '★'.repeat(s.rating) : ''}</button>`;
@@ -374,6 +410,7 @@ function viewStats(tab, u) {
       <div class="legend small muted"><span class="sw us"></span>TTSC <span class="sw them"></span>${t('opponent')}</div></section>
     ${leagueTable()}
     <section class="card form-card">${rec.form.map(f => `<span class="fm fm-${f.k}" title="${esc(f.e.opponent)}">${t({ w: 'wins', d: 'draws', l: 'losses' }[f.k])}</span>`).join('')}<span class="grow"></span><b>${t('form')}</b></section>
+    ${(() => { const mc = S.motmCounts().slice(0, 5); return mc.length ? `<div class="sec-t">${t('motm_season')}</div><section class="card list">${mc.map((r, i) => `<div class="row"><span class="rank">${i + 1}</span><span class="grow">${esc(r.name)}</span><b>${r.n}×</b></div>`).join('')}</section>` : ''; })()}
     ${scorers.length ? `<div class="sec-t">${t('top_scorers')}</div><section class="card list">${scorers.map((r, i) => `<a class="row" href="#/p/${r.p.id}"><span class="rank">${i + 1}</span>${avatar(r.p, 'sm')}<span class="grow">${esc(r.p.name)}</span><b>${r.s.g}</b></a>`).join('')}</section>` : ''}`;
 }
 
@@ -928,6 +965,7 @@ document.addEventListener('click', ev => {
     case 'attendance': attendanceSheet(b.dataset.eid); break;
     case 'match-report': matchSheet(b.dataset.eid); break;
     case 'score': scoreSheet(b.dataset.eid); break;
+    case 'rate': rateSheet(b.dataset.eid); break;
     case 'coach-note': coachNoteSheet(b.dataset.pid, u); break;
     case 'pick-note': pickPlayerSheet(u); break;
     case 'fb-coach': feedbackSheet(u); break;

@@ -20,6 +20,7 @@ Deno.serve(async (req) => {
   const profiles = await db('profiles?select=id,name,role,plays,lang');
   const extra = type === 'reminders'
     ? { events: await db(`events?select=id,type,title,opponent,home,date,time&date=gt.${today}`), rsvps: await db('rsvps?select=event_id,player_id'), today }
+    : type === 'rate' && rows[0]?.id ? { raters: (await db(`match_ratings?select=rater_id&event_id=eq.${rows[0].id}`)).map((r: { rater_id: string }) => r.rater_id) }
     : {};
   const messages = plan({ type, rows, profiles, ...extra });
   if (!messages.length) return Response.json({ sent: 0 });

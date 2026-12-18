@@ -31,6 +31,25 @@ create trigger events_notify after insert on public.events referencing new table
 drop trigger if exists notes_notify on public.notes;
 create trigger notes_notify after insert on public.notes referencing new table as new_rows for each statement execute function public.notify_hook();
 
+-- the score of a match is in (fussball.de import or typed in): ask everyone who has not rated yet
+create or replace function public.notify_rate() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare url text; secret text;
+begin
+  if old.result_us is not null or new.result_us is null or new.type <> 'match' or not public.rating_open(new.id) then return null; end if;
+  select value into url from private.app_secrets where key = 'function_url';
+  select value into secret from private.app_secrets where key = 'hook';
+  if url is null or secret is null then return null; end if;
+  perform net.http_post(url := url, body := jsonb_build_object('type', 'rate', 'rows', jsonb_build_array(to_jsonb(new))),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', secret));
+  return null;
+exception when others then
+  raise warning 'notify_rate: %', sqlerrm;
+  return null;
+end $$;
+drop trigger if exists events_rate on public.events;
+create trigger events_rate after update of result_us on public.events for each row execute function public.notify_rate();
+
 -- daily reminder for unanswered trainings and matches in the next two days
 create or replace function public.notify_reminders() returns void
 language plpgsql security definer set search_path = public as $$

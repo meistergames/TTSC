@@ -80,7 +80,8 @@ export function reload() {
     q('notes', 'select=*&order=created_at'), q('self_ratings'), q('messages', 'select=*&order=created_at.desc&limit=500'),
     q('members', 'select=*'), q('fees'), q('bookings'), q('repairs'), q('invites'), qNew('season_stats', 'select=*&order=apps.desc,minutes.desc'), qNew('app_config'),
     qNew('game_results', 'select=*&order=created_at.desc&limit=3000'), qNew('game_plays', 'select=*&order=at.desc&limit=5000'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays]) => {
+    qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -97,6 +98,8 @@ export function reload() {
     n.repairs = repairs.map(r => ({ id: r.id, title: r.title, text: r.text || '', status: r.status, by: r.reported_by, at: r.created_at }));
     n.games = games.map(g => ({ id: g.id, pid: g.player_id, game: g.game, level: g.level, score: g.score, acc: g.accuracy, detail: g.detail || {}, at: g.created_at }));
     n.plays = plays.map(p => ({ pid: p.player_id, game: p.game, at: p.at }));
+    n.ratings = ratings.map(r => ({ eid: r.event_id, rater: r.rater_id, pid: r.player_id, r: r.rating }));
+    n.rateSum = Array.isArray(rateSum) ? rateSum : [];
     n.invites = invites;
     n.season = season;
     n.config = Object.fromEntries(config.map(c => [c.key, c.value]));
@@ -344,6 +347,67 @@ export function addGameResult(m) {
   return x;
 }
 export const gamesOf = pid => (db.games || []).filter(g => g.pid === pid);
+
+// ---------- player ratings after a match ----------
+// Everyone in the club rates the players who played (1–10). Open from shortly after the final whistle
+// (or as soon as the score is in) for three days; then the best average is player of the match,
+// ties broken by goals, assists, minutes, then fewer cards. Single ratings are never shown to anyone
+// but the coaches and the admin; a player sees his own average once at least 3 people rated him.
+const DAY = 864e5, kickoff = e => new Date(`${e.date}T${e.time || '15:00'}:00`).getTime();
+export function rateState(e) {
+  if (!e || e.type !== 'match') return null;
+  const k = kickoff(e), now = Date.now(), closes = k + 3 * DAY;
+  return { open: (now >= k + 100 * 6e4 || !!e.result) && now < closes, closed: now >= closes, closes: new Date(closes) };
+}
+export const myRatings = eid => Object.fromEntries((db.ratings || []).filter(r => r.eid === eid && r.rater === db.session.userId).map(r => [r.pid, r.r]));
+// who can be rated: who played (match report) → who said yes → everyone who plays
+export async function rateCandidates(eid) {
+  if (mode === 'server') return (await R.rpc('rating_candidates', { eid })).map(p => ({ id: p.player_id, name: p.name, num: p.num }));
+  const st = db.stats[eid] || {}, played = Object.keys(st).filter(id => st[id].min > 0);
+  const yes = players().filter(p => rsvp(eid, p.id)?.s === 'yes').map(p => p.id);
+  const ids = played.length ? played : yes.length ? yes : players().map(p => p.id);
+  return ids.map(user).filter(Boolean).sort((a, b) => a.num - b.num).map(p => ({ id: p.id, name: p.name, num: p.num }));
+}
+export function saveRatings(eid, map) {
+  const me_ = db.session.userId;
+  db.ratings = (db.ratings || []).filter(r => !(r.eid === eid && r.rater === me_ && map[r.pid]));
+  Object.entries(map).forEach(([pid, r]) => db.ratings.push({ eid, rater: me_, pid, r }));
+  const s = (db.rateSum ||= []).find(x => x.event_id === eid);
+  if (s) { if (!s._mine) { s.raters++; s._mine = true; } } else db.rateSum.push({ event_id: eid, raters: 1, closed: false, _mine: true });
+  persist();
+  W(() => R.upsert('match_ratings', Object.entries(map).map(([pid, rating]) => ({ event_id: eid, rater_id: me_, player_id: pid, rating })), 'event_id,rater_id,player_id'));
+}
+// averages per player from the ratings at hand (demo: all; server: coaches and admin get all, others only their own)
+function averages(eid) {
+  const by = {};
+  (db.ratings || []).filter(r => r.eid === eid).forEach(r => { const x = (by[r.pid] ||= { pid: r.pid, sum: 0, n: 0 }); x.sum += r.r; x.n++; });
+  const st = db.stats[eid] || {};
+  return Object.values(by).map(x => { const s = st[x.pid] || {}; return { ...x, avg: Math.round(x.sum / x.n * 100) / 100, g: s.g || 0, a: s.a || 0, min: s.min || 0, cards: (s.y || 0) + 2 * (s.r || 0) }; })
+    .sort((x, y) => y.avg - x.avg || y.g - x.g || y.a - x.a || y.min - x.min || x.cards - y.cards);
+}
+const tie = (x, y) => x.avg === y.avg && x.g === y.g && x.a === y.a && x.min === y.min && x.cards === y.cards;
+export function rateSummary(eid) {
+  const e = event(eid), st = rateState(e); if (!st) return null;
+  if (mode === 'server') {
+    const rows = (db.rateSum || []).filter(r => r.event_id === eid);
+    return { ...st, raters: rows[0]?.raters || 0, motm: rows.filter(r => r.motm).map(r => ({ pid: r.motm, name: r.motm_name, avg: +r.motm_avg })),
+      myAvg: rows[0]?.my_avg != null ? +rows[0].my_avg : null };
+  }
+  const av = averages(eid), mine = av.find(x => x.pid === db.session.userId);
+  const raters = new Set((db.ratings || []).filter(r => r.eid === eid).map(r => r.rater)).size;
+  return { ...st, raters, motm: st.closed && av.length ? av.filter(x => tie(x, av[0])).map(x => ({ pid: x.pid, name: user(x.pid)?.name || '', avg: Math.round(x.avg * 10) / 10 })) : [],
+    myAvg: st.closed && mine && mine.n >= 3 ? Math.round(mine.avg * 10) / 10 : null };
+}
+// coaches and the admin: the full table of one match
+export const rateTable = eid => averages(eid).map(x => ({ ...x, avg: Math.round(x.avg * 10) / 10 }));
+// season: how often each player was player of the match
+export function motmCounts() {
+  const c = {};
+  db.events.filter(e => e.type === 'match' && rateState(e)?.closed).forEach(e => (rateSummary(e.id)?.motm || []).forEach(m => { (c[m.pid] ||= { pid: m.pid, name: m.name, n: 0 }).n++; }));
+  return Object.values(c).sort((a, b) => b.n - a.n);
+}
+// the newest match whose rating is open and that I have not rated yet
+export const rateDue = () => db.events.filter(e => rateState(e)?.open && !Object.keys(myRatings(e.id)).length).sort((a, b) => b.date.localeCompare(a.date))[0] || null;
 
 // every time someone opens a game (any game, also the ones outside this app); the admin sees who plays what
 export function logPlay(game) {
@@ -594,5 +658,14 @@ function seed() {
     });
   });
   games.sort((a, b) => b.at.localeCompare(a.at));
-  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, seen: {} };
+  // after each played match most of the club rated the players who played (invented)
+  const ratings = [];
+  events.filter(e => e.type === 'match' && stats[e.id]).forEach(e => {
+    const st = stats[e.id];
+    users.forEach(rater => { if (R() < 0.35) return;
+      Object.entries(st).forEach(([pid, s]) => { if (!s.min) return;
+        ratings.push({ eid: e.id, rater: rater.id, pid, r: Math.max(1, Math.min(10, Math.round(5 + s.g * 1.5 + s.a * 0.8 - s.y * 0.5 + (s.min > 60 ? 0.5 : 0) + (R() * 3 - 1.5)))) }); });
+    });
+  });
+  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, seen: {} };
 }

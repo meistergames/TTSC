@@ -227,6 +227,28 @@ try {
     await outsider.fresh(''); check((await outsider.locator('a.tile-m[href="#/msg"]').count()) === 0 && (await outsider.locator('a.tile-m[href="#/cal"]').count()) === 1, 'club member home: calendar, no chat');
   }
 
+  // player ratings: open after the match for the whole club; single ratings private; player of the match by average, ties by goals
+  {
+    const eid = psql(`insert into events (type, opponent, home, date, time) select 'match', 'Rating FC', true, (t)::date, (t)::time from (select (now() at time zone 'Europe/Berlin') - interval '2 hours' as t) x returning id`);
+    const p2 = psql(`select id from profiles where (role = 'player' or plays) and id <> '${pid0}' order by name limit 1`);
+    const rate = (tok, pid, r) => fetch(url + 'rest/v1/match_ratings', { method: 'POST', headers: { ...H(tok), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ event_id: eid, rater_id: JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub, player_id: pid, rating: r }) });
+    check((await rate(pTok, pid0, 8)).ok && (await rate(pTok, p2, 8)).ok && (await rate(stTok, pid0, 7)).ok && (await rate(stTok, p2, 7)).ok, 'player and club member can rate (self included)');
+    check(!(await rate(stTok, pid0, 11)).ok, 'rating must be 1–10');
+    const cand = await (await fetch(url + 'rest/v1/rpc/rating_candidates', { method: 'POST', headers: H(stTok), body: JSON.stringify({ eid }) })).json();
+    check(Array.isArray(cand) && cand.some(c => c.player_id === pid0), 'club member gets the list of players to rate');
+    check((await (await fetch(url + `rest/v1/match_ratings?select=rater_id&event_id=eq.${eid}`, { headers: H(stTok) })).json()).length === 2, 'club member sees only own ratings');
+    check((await (await fetch(url + `rest/v1/match_ratings?select=rater_id&event_id=eq.${eid}`, { headers: H(aTok) })).json()).length === 4, 'admin sees all ratings');
+    let sum = await (await fetch(url + 'rest/v1/rpc/rating_summary', { method: 'POST', headers: H(stTok), body: '{}' })).json();
+    check(sum.some(r => r.event_id === eid && r.raters === 2 && !r.closed && !r.motm), 'while open: count only, no winner');
+    // equal averages; p2 scored → p2 is player of the match once voting closed
+    psql(`insert into match_stats (event_id, player_id, minutes, goals) values ('${eid}', '${pid0}', 90, 0), ('${eid}', '${p2}', 90, 1); update events set date = date - 4 where id = '${eid}'`);
+    sum = await (await fetch(url + 'rest/v1/rpc/rating_summary', { method: 'POST', headers: H(pTok), body: '{}' })).json();
+    const mine = sum.filter(r => r.event_id === eid);
+    check(mine.length === 1 && mine[0].closed && mine[0].motm === p2 && +mine[0].motm_avg === 7.5, 'tie broken by goals: the scorer is player of the match');
+    check(mine[0].my_avg === null, 'own average hidden below three ratings');
+    check(!(await rate(stTok, pid0, 5)).ok, 'no rating after the vote closed');
+  }
+
   // import link (board): loads season stats; a player is refused
   {
     const payload = Buffer.from(JSON.stringify({ kind: 'season_stats', season: '2026/27', source: 'https://www.fussball.de', rows: [['Link Spieler', 3, 210, 1], ['Zweiter Spieler', 1, 45, 0]] })).toString('base64url');
