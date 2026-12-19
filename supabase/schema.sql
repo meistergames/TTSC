@@ -354,12 +354,16 @@ language sql stable security definer set search_path = public as $$
     and (now() >= public.kickoff(e) + interval '100 minutes' or e.result_us is not null)
     and now() < public.kickoff(e) + interval '3 days') $$;
 
+-- reads profiles past their row security: a club member may not see the team's profiles but may rate the players
+create or replace function public.plays_football(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles p where p.id = pid and (p.role = 'player' or p.plays)) $$;
 drop policy if exists ratings_read on public.match_ratings;
 create policy ratings_read on public.match_ratings for select using (rater_id = auth.uid() or public.is_coach() or public.is_admin());
 drop policy if exists ratings_add on public.match_ratings;
 create policy ratings_add on public.match_ratings for insert with check (
   rater_id = auth.uid() and public.is_club() and public.rating_open(event_id)
-  and exists (select 1 from public.profiles p where p.id = player_id and (p.role = 'player' or p.plays)));
+  and public.plays_football(player_id));
 drop policy if exists ratings_change on public.match_ratings;
 create policy ratings_change on public.match_ratings for update using (rater_id = auth.uid() and public.rating_open(event_id))
   with check (rater_id = auth.uid() and public.rating_open(event_id));
