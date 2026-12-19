@@ -154,7 +154,7 @@ await as('b1');
 await go('members'); check(await page.locator('select[data-act-change="role"]').count() > 0, 'admin sees roles');
 await go('p/p1'); check(await page.locator('.iq-card').count() === 1 && !(await page.locator('.view').innerText()).includes('Secret coach note'), 'admin sees game results, not coach notes');
 await go('games'); check((await page.locator('[data-act="game-add"]').count()) === 1, 'admin can add his own games');
-await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]'); await page.locator('.ev-match a.ev-main').first().click();
+await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]'); await page.locator('.ev-match a.ev-main').first().click(); await page.waitForSelector('.card.motm', { timeout: 3000 }).catch(() => {});
 check(await page.locator('.card.motm').count() === 1 && (await page.locator('.view').innerText()).includes('Ø'), 'past match: player of the match and the ratings table for the admin');
 await shot('09-motm');
 await go('stats'); check((await page.locator('.view').innerText()).match(/Maçın oyuncusu|Spieler des Spiels/), 'season list of players of the match');
