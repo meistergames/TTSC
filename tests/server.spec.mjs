@@ -249,6 +249,15 @@ try {
     check(!(await rate(stTok, pid0, 5)).ok, 'no rating after the vote closed');
   }
 
+  // football-IQ league: the whole club sees names and weekly points, nothing for a stranger
+  {
+    const mon = psql(`select (d - (extract(isodow from d)::int - 1))::text from (select (now() at time zone 'Europe/Berlin')::date d) x`);
+    const b = async tok => (await (await fetch(url + 'rest/v1/rpc/iq_week_board', { method: 'POST', headers: H(tok), body: JSON.stringify({ d: mon }) })).json());
+    const board = await b(stTok);
+    check(Array.isArray(board) && board.length >= 1 && board[0].points > 0 && !('accuracy' in board[0]), 'club member sees the weekly IQ league (names and points only)');
+    check(!(await fetch(url + 'rest/v1/rpc/iq_board', { method: 'POST', headers: H(stTok), body: JSON.stringify({ d: mon }) })).ok, 'the raw league function is closed');
+  }
+
   // coach's tasks: coach gives them; a player sees only his own and answers; a club member sees none
   {
     const post = (tok, tbl, body) => fetch(url + 'rest/v1/' + tbl, { method: 'POST', headers: { ...H(tok), Prefer: 'return=representation' }, body: JSON.stringify(body) });

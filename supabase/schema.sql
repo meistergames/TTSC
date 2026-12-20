@@ -435,4 +435,20 @@ create policy task_done_own on public.task_done for all using (player_id = auth.
   with check (player_id = auth.uid() and public.plays_football(auth.uid())
     and exists (select 1 from public.tasks t where t.id = task_id and (t.players is null or auth.uid() = any (t.players))));
 
+-- ---------- football-IQ league ----------
+-- Weekly table (Monday to Sunday, Buchen time) for the whole club: per game the best result of the week counts,
+-- accuracy × level (easy 1, medium 1.25, hard 1.5). Only names and points are shown, single results stay private.
+create or replace function public.iq_board(d date) returns table (player_id uuid, name text, points int, games int, plays int)
+language sql stable security definer set search_path = public as $$
+  with r as (select g.player_id, g.game, max(g.accuracy * case g.level when 'hard' then 1.5 when 'medium' then 1.25 else 1 end) best, count(*) n
+             from game_results g where (g.created_at at time zone 'Europe/Berlin')::date between d and d + 6 group by 1, 2)
+  select r.player_id, p.name, round(sum(r.best))::int, count(*)::int, sum(r.n)::int
+  from r join profiles p on p.id = r.player_id
+  group by r.player_id, p.name order by 3 desc, 5 asc limit 50 $$;
+revoke execute on function public.iq_board(date) from public, anon, authenticated;
+create or replace function public.iq_week_board(d date) returns table (player_id uuid, name text, points int, games int, plays int)
+language sql stable security definer set search_path = public as $$
+  select * from public.iq_board(d) where public.is_club() $$;
+revoke execute on function public.iq_week_board(date) from anon;
+
 notify pgrst, 'reload schema';

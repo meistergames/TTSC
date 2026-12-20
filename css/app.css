@@ -367,3 +367,5 @@ body.playing .toast { z-index: 50; }
 .task-prog { font-size: 13px; color: var(--muted); margin-right: 4px; } .task-prog b { font: 700 18px 'Barlow Condensed', sans-serif; color: var(--ink); }
 .ok-t { color: var(--ok); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pick { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; } .pick .chip { display: inline-flex; align-items: center; gap: 6px; }
+.league .row.me { background: var(--red-soft); } .league .rank { width: 22px; font: 700 17px 'Barlow Condensed', sans-serif; color: var(--muted); } .league .row:first-child .rank { color: #B07A00; }
+.league .row b { font: 700 19px 'Barlow Condensed', sans-serif; }

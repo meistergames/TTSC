@@ -52,6 +52,25 @@ end $$;
 drop trigger if exists events_rate on public.events;
 create trigger events_rate after update of result_us on public.events for each row execute function public.notify_rate();
 
+-- Monday morning: last week's winner of the football-IQ league, to the whole club
+create or replace function public.notify_iq_week() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text; secret text; w record;
+begin
+  select * into w from public.iq_board(((now() at time zone 'Europe/Berlin')::date - 7 - (extract(isodow from now() at time zone 'Europe/Berlin')::int - 1))) limit 1;
+  if w is null then return; end if;
+  select value into url from private.app_secrets where key = 'function_url';
+  select value into secret from private.app_secrets where key = 'hook';
+  if url is null or secret is null then return; end if;
+  perform net.http_post(url := url, body := jsonb_build_object('type', 'iqweek', 'rows', jsonb_build_array(jsonb_build_object('name', w.name, 'points', w.points, 'player_id', w.player_id))),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', secret));
+end $$;
+revoke execute on function public.notify_iq_week() from public, anon, authenticated;
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('ttsc-iq-week', '0 8 * * 1', 'select public.notify_iq_week()');  -- Monday 09:00 in Buchen (winter)
+exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
+
 -- daily reminder for unanswered trainings and matches in the next two days
 create or replace function public.notify_reminders() returns void
 language plpgsql security definer set search_path = public as $$

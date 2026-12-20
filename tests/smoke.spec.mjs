@@ -70,6 +70,7 @@ await shot('05-player-home');
 for (const h of ['players', 'members', 'building']) check(await locked(h), 'player locked out of ' + h);
 // the coach's running task: the player enters his kilometres
 check(tl.includes('#/tasks'), 'player has the tasks tile');
+await go('games'); check(await page.locator('.league .row').count() >= 1, 'football-IQ league on the games screen');
 await go('tasks'); check(await page.locator('[data-act="task-new"]').count() === 0, 'player cannot create tasks');
 await page.locator('[data-act="task-answer"]').first().click(); await page.fill('#ka', '16'); await page.click('#kaok'); await page.waitForTimeout(100);
 check((await page.locator('.card.task.done').count()) >= 1, 'task done once the target is reached');

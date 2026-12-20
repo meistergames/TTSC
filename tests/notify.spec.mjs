@@ -60,5 +60,9 @@ check(to(r) === to(plan({ type: 'tasks', rows: [{ id: 't0', title: 'x', created_
 r = plan({ type: 'tasks', rows: [{ id: 't2', title: 'Video', created_by: 'c', players: ['p2'] }], profiles: P });
 check(to(r) === 'p2', 'task only to the chosen player');
 
+// Monday: the IQ league winner to the whole club, a club member included
+r = plan({ type: 'iqweek', rows: [{ name: 'Can', points: 412, player_id: 'p1' }], profiles: [...P, { id: 'm', name: 'Fan', role: 'member', lang: 'tr' }] });
+check(r.some(x => x.to === 'm' && x.body.includes('Can') && x.body.includes('412')) && r.find(x => x.to === 'p1').body !== r.find(x => x.to === 'm').body, 'IQ week: everyone hears the winner, the winner gets his own line');
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');

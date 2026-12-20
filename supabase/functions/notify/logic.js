@@ -7,28 +7,28 @@ const TXT = {
     coachNote: 'Antrenöründen yeni not', coachNoteBody: '{name} sana bir not yazdı.',
     feedback: 'Oyuncudan geri bildirim', feedbackBody: '{name} antrenörlere yazdı.',
     remind: 'Cevabın bekleniyor', remindBody: '{event} · {when}. Geliyor musun?', board: 'Yönetim',
-    task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
+    iqWeek: 'Futbol zekası ligi', iqWeekBody: 'Geçen haftanın birincisi: {name} ({points} puan). Yeni hafta başladı!', iqWeekWin: 'Geçen haftanın birincisi sensin ({points} puan)! Yeni hafta başladı.', task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
   },
   de: {
     newEvent: 'Neuer Termin', newEvents: '{n} neue Termine', training: 'Training', match: 'Spiel', event: 'Termin',
     coachNote: 'Neue Notiz von deinem Trainer', coachNoteBody: '{name} hat dir eine Notiz geschrieben.',
     feedback: 'Feedback von einem Spieler', feedbackBody: '{name} hat den Trainern geschrieben.',
     remind: 'Deine Antwort fehlt', remindBody: '{event} · {when}. Bist du dabei?', board: 'Vorstand',
-    task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
+    iqWeek: 'Fußball-IQ-Liga', iqWeekBody: 'Sieger letzte Woche: {name} ({points} Punkte). Die neue Woche läuft!', iqWeekWin: 'Du hast letzte Woche gewonnen ({points} Punkte)! Die neue Woche läuft.', task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
   },
   en: {
     newEvent: 'New event', newEvents: '{n} new events', training: 'Training', match: 'Match', event: 'Event',
     coachNote: 'New note from your coach', coachNoteBody: '{name} wrote you a note.',
     feedback: 'Feedback from a player', feedbackBody: '{name} wrote to the coaches.',
     remind: 'Your answer is missing', remindBody: '{event} · {when}. Are you in?', board: 'Board',
-    task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
+    iqWeek: 'Football IQ league', iqWeekBody: 'Last week\'s winner: {name} ({points} points). A new week has started!', iqWeekWin: 'You won last week ({points} points)! A new week has started.', task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
   },
   fr: {
     newEvent: 'Nouvel événement', newEvents: '{n} nouveaux événements', training: 'Entraînement', match: 'Match', event: 'Événement',
     coachNote: 'Nouvelle note de ton entraîneur', coachNoteBody: '{name} t’a écrit une note.',
     feedback: 'Retour d’un joueur', feedbackBody: '{name} a écrit aux entraîneurs.',
     remind: 'Ta réponse manque', remindBody: '{event} · {when}. Tu viens ?', board: 'Comité',
-    task: 'Nouvelle tâche : {title}', taskBody: 'Ton entraîneur t’a donné une tâche.', rate: 'Fin du match : {score}', rateBody: 'Note les joueurs – tes votes désignent le joueur du match.',
+    iqWeek: 'Ligue QI football', iqWeekBody: 'Vainqueur de la semaine dernière : {name} ({points} points). Nouvelle semaine !', iqWeekWin: 'Tu as gagné la semaine dernière ({points} points) ! Nouvelle semaine.', task: 'Nouvelle tâche : {title}', taskBody: 'Ton entraîneur t’a donné une tâche.', rate: 'Fin du match : {score}', rateBody: 'Note les joueurs – tes votes désignent le joueur du match.',
   },
 };
 const LOC = { tr: 'tr-TR', de: 'de-DE', en: 'en-GB', fr: 'fr-FR' };
@@ -53,7 +53,7 @@ function title(e, lang) {
 
 /**
  * @param {object} a
- * @param {'messages'|'events'|'notes'|'reminders'|'rate'|'tasks'} a.type
+ * @param {'messages'|'events'|'notes'|'reminders'|'rate'|'tasks'|'iqweek'} a.type
  * @param {object[]} [a.rows]    new rows (for messages/events/notes)
  * @param {object[]} a.profiles  {id, name, role, plays, lang}
  * @param {object[]} [a.events]  upcoming events (reminders)
@@ -98,6 +98,11 @@ export function plan({ type, rows = [], profiles, events = [], rsvps = [], today
         push(p, tx(p.lang, 'feedback'), tx(p.lang, 'feedbackBody', { name: from?.name || '' }), '#/msg/notes', 'feedback');
     }
   }
+
+  // Monday: last week's football-IQ winner, to the whole club (the winner gets his own line)
+  if (type === 'iqweek') for (const w of rows)
+    for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
+      push(p, tx(p.lang, 'iqWeek'), tx(p.lang, p.id === w.player_id ? 'iqWeekWin' : 'iqWeekBody', { name: w.name, points: w.points }), '#/games', 'iq-week');
 
   // a new task from the coach: to the players it is for (everyone who plays, or the chosen ones)
   if (type === 'tasks') for (const k of rows)

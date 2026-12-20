@@ -562,10 +562,19 @@ function viewGames(_, u) {
       ${g.img ? `<img class="gi" src="${g.img}" alt="" width="64" height="64">` : `<span class="ti">${svg(IC[g.icon || 'flag'])}</span>`}<span class="tl">${esc(g.name)}${g.aud === 'admin' ? ` <i class="test-b">${t('test_badge')}</i>` : ''}</span><small>${esc(typeof g.desc === 'object' ? (g.desc[lang] ?? g.desc.en) : (g.desc || ''))}</small></a>`;
   return `<div class="sec-t">${t('iq_title')}</div><p class="muted small iq-hint">${t('iq_hint')}</p>
     <div class="grid games">${IQ.map(g => `<button type="button" class="tile-m game iq" data-act="play" data-g="${g.id}" style="--c:${g.c}"><span class="ti">${svg(g.icon)}</span><span class="tl">${g.name}</span><small>${t('g_' + g.id.replace('-', '_'))}</small></button>`).join('')}</div>
+    ${iqLeagueCard(u)}
     <div class="sec-t">${t('iq_mine')}</div>${iqCard(u.id, true)}
     <div class="sec-t">${t('other_games')}</div>
     <div class="grid games">${[...extra, ...GAMES].map(extTile).join('')}</div>
     ${admin ? adminGames() : `<p class="muted small center">${t('games_soon')}</p>`}`;
+}
+// weekly football-IQ league: top 10 of this week (and my place), last week's winner
+function iqLeagueCard(u) {
+  const now = S.iqLeague(0), last = S.iqLeague(-1)[0], me_ = now.findIndex(r => r.pid === u.id);
+  const row = (r, i) => `<div class="row ${r.pid === u.id ? 'me' : ''}"><span class="rank">${i + 1}</span><span class="grow">${esc(r.name)}<small>${t('iq_games_n', { n: r.games })}</small></span><b>${r.points}</b></div>`;
+  return `<div class="sec-t">${t('iq_league')}</div>
+    <section class="card list league">${now.length ? now.slice(0, 10).map(row).join('') + (me_ >= 10 ? row(now[me_], me_) : '') : `<div class="row muted">${t('iq_league_empty')}</div>`}</section>
+    <p class="small muted">${t('iq_league_hint')}${last ? ' ' + t('iq_last_winner', { name: esc(last.name), points: last.points }) : ''}</p>`;
 }
 // admin only: who plays what, and his own games to test or publish
 function adminGames() {

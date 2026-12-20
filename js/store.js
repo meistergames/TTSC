@@ -82,7 +82,8 @@ export function reload() {
     qNew('game_results', 'select=*&order=created_at.desc&limit=3000'), qNew('game_plays', 'select=*&order=at.desc&limit=5000'),
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone]) => {
+    R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -102,6 +103,8 @@ export function reload() {
     n.ratings = ratings.map(r => ({ eid: r.event_id, rater: r.rater_id, pid: r.player_id, r: r.rating }));
     n.rateSum = Array.isArray(rateSum) ? rateSum : [];
     n.tasks = tasks.map(k => ({ id: k.id, title: k.title, body: k.body || '', unit: k.unit || '', target: k.target != null ? +k.target : null, due: k.due, players: k.players, by: k.created_by, at: k.created_at }));
+    const board = rows => (Array.isArray(rows) ? rows : []).map(r => ({ pid: r.player_id, name: r.name, points: r.points, games: r.games, plays: r.plays }));
+    n.iqBoard = { now: board(iqNow), last: board(iqLast) };
     n.taskDone = taskDone.map(d => ({ tid: d.task_id, pid: d.player_id, amount: d.amount != null ? +d.amount : null, note: d.note || '', at: d.done_at }));
     n.invites = invites;
     n.season = season;
@@ -351,6 +354,31 @@ export function addGameResult(m) {
   return x;
 }
 export const gamesOf = pid => (db.games || []).filter(g => g.pid === pid);
+
+// ---------- football-IQ league (weekly, Monday to Sunday) ----------
+// Per game a player's best result of the week counts: accuracy × level (easy 1, medium 1.25, hard 1.5),
+// so playing all four games well and on a harder level wins; at most 600 points. Ties: fewer tries first.
+const LEVEL_X = { hard: 1.5, medium: 1.25 };
+export function weekStart(offset = 0) {
+  const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 + 7 * offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function boardFrom(results, from) {
+  const to = new Date(from + 'T00:00:00'); to.setDate(to.getDate() + 7);
+  const by = {};
+  results.filter(g => new Date(g.at) >= new Date(from + 'T00:00:00') && new Date(g.at) < to).forEach(g => {
+    const x = (by[g.pid] ||= { pid: g.pid, best: {}, plays: 0 }); x.plays++;
+    x.best[g.game] = Math.max(x.best[g.game] || 0, g.acc * (LEVEL_X[g.level] || 1));
+  });
+  return Object.values(by).map(x => ({ pid: x.pid, name: user(x.pid)?.name || '', points: Math.round(Object.values(x.best).reduce((a, b) => a + b, 0)), games: Object.keys(x.best).length, plays: x.plays }));
+}
+export function iqLeague(offset = 0) {
+  const from = weekStart(offset), u = me();
+  let rows = mode === 'server' ? [...((db.iqBoard || {})[offset === 0 ? 'now' : 'last'] || [])] : boardFrom(db.games || [], from);
+  // my own results of this week are always up to date, also right after a game
+  if (mode === 'server' && u && offset === 0) { const mine = boardFrom(gamesOf(u.id), from)[0]; rows = rows.filter(r => r.pid !== u.id); if (mine) rows.push({ ...mine, name: u.name }); }
+  return rows.sort((a, b) => b.points - a.points || a.plays - b.plays);
+}
 
 // ---------- coach's tasks ----------
 // for a player: his tasks, open ones first; for coaches and the admin: all tasks
