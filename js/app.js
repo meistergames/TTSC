@@ -73,6 +73,8 @@ const IC = {
   down: 'M12 4v11M8 11l4 4 4-4M5 19h14',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
   star: 'M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
+  medal: 'M8 3l2.5 6M16 3l-2.5 6M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 12.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z',
 };
 const ic = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 
@@ -218,11 +220,21 @@ function viewDemoLogin() {
 }
 
 // ---------- home ----------
+// badges: a round medal with the line icon; the newest earned ones show once on home
+const badgeIc = k => k === 'tips' ? svg(ICONS.tips) : ic(k);
+function badgeList(uid, mine) {
+  const have = new Map(S.badgesOf(uid).map(b => [b.key, b])), list = S.BADGES.filter(b => have.has(b.k) || (mine && (!b.p || S.isPlaying(S.user(uid)))));
+  if (!list.length) return '';
+  return `<div class="sec-t">${t('badges')} · ${have.size}/${list.length}</div><section class="card badges">${list.map(b => `<div class="badge ${have.has(b.k) ? 'got' : ''}" title="${esc(t('bd_' + b.k + '_d'))}"><span class="medal">${badgeIc(b.ic)}</span><b>${t('bd_' + b.k)}</b><small>${t('bd_' + b.k + '_d')}</small></div>`).join('')}</section>`;
+}
 function viewHome(_, u) {
+  S.awardBadges();
+  const fresh = S.badgesOf(u.id).filter(b => Date.now() - new Date(b.at).getTime() < 3 * 864e5 && !(S.pref('badge-seen') || '').split(',').includes(b.key));
   const next = S.upcoming()[0], b = badges(u);
   let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${S.liveMatches().map(liveCard).join('')}${next ? eventCard(next, u, true, true) : ''}</section>`;
   // modules first, as one block of four per row; staff modules have a grey icon
   const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
+  if (fresh.length) html += `<a class="card notice badge-new" href="#/me"><span class="notice-ic medal">${badgeIc(S.BADGES.find(x => x.k === fresh[fresh.length - 1].key)?.ic || 'medal')}</span><span class="grow"><b>${t('badge_new')}</b><small>${fresh.map(b => t('bd_' + b.key)).join(' · ')}</small></span><span class="chev">›</span></a>`;
   const tipDue = S.tipMatches().find(e => S.tipOpen(e) && !S.myTip(e.id) && e.date <= addDaysIso(7));
   if (tipDue) html += `<a class="card notice rate-due" href="#/tips"><span class="notice-ic">${svg(ICONS.tips)}</span><span class="grow"><b>${t('tip_home')}</b><small>${teams(tipDue)} · ${fmtDate(tipDue.date)}</small></span><span class="chev">›</span></a>`;
   const due = S.rateDue();
@@ -599,7 +611,7 @@ function playerBody(id, u) {
       <div class="tile"><b>${st.g}</b><small>${t('goals')}</small></div>
       <div class="tile"><b>${st.a}</b><small>${t('assists')}</small></div>
       <div class="tile"><b>${st.y}<span class="yc"></span> ${st.r}<span class="rc"></span></b><small>${t('yellow')} / ${t('red')}</small></div>
-    </div>
+    </div>${mine ? '' : badgeList(id, false)}
     ${(() => { const f = S.seasonOf(p.name); return f ? `<div class="small muted fb-line">fussball.de · ${t('season')}: ${f.apps} ${t('ss_apps')} · ${f.minutes}' · ${f.goals} ${t('goals')}</div>` : ''; })()}
     <div class="sec-t">${t('last_events')}</div>
     <section class="card"><div class="strip">${recent.map(e => `<a href="#/ev/${e.id}" class="sq ${S.attended(e.id, id) ? 'in' : 'out'}" title="${fmtDate(e.date)} · ${evTitle(e)}">${e.type === 'match' ? ic('ball') : ''}</a>`).join('')}</div>
@@ -804,7 +816,9 @@ function pushCard(home = false) {
   return `<section class="card install push"><span class="inst-ic">${ic('bell')}</span><div class="grow"><b>${t('push_title')}</b>${body}</div>${home ? `<button class="x" data-act="push-hide" aria-label="${t('close')}">✕</button>` : ''}</section>`;
 }
 function viewMe(_, u) {
+  S.setPref('badge-seen', S.badgesOf(u.id).map(b => b.key).join(','));
   return `<section class="card profile-h sm">${avatar(u, 'lg')}<div><b>${esc(u.name)}</b><div class="muted small">${t('role_' + u.role)}${u.plays ? ' · ' + t('also_plays') : ''}${u.title ? ' · ' + esc(u.title) : ''}</div></div>${S.isPlaying(u) ? `<a class="btn sm" href="#/stats/me">${t('my_stats')}</a>` : ''}</section>
+    ${badgeList(u.id, true)}
     ${pushCard()}
     <div class="sec-t">${t('language')}</div><section class="card"><div class="seg">${Object.entries(LANGS).map(([k, v]) => `<button class="${u.lang === k ? 'on' : ''}" data-act="lang" data-v="${k}">${v}</button>`).join('')}</div><small class="muted">${t('multi_hint')}</small></section>
     ${S.isDemo() ? `<div class="demo-banner">${t('demo_banner')}</div>` : ''}

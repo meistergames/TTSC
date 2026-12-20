@@ -436,6 +436,22 @@ create policy task_done_own on public.task_done for all using (player_id = auth.
   with check (player_id = auth.uid() and public.plays_football(auth.uid())
     and exists (select 1 from public.tasks t where t.id = task_id and (t.players is null or auth.uid() = any (t.players))));
 
+-- ---------- badges ----------
+-- Earned once and kept. The app works out what someone has earned from data they can see and saves it for them;
+-- the whole club sees everyone's badges.
+create table if not exists public.badges (
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  key text not null check (key ~ '^[a-z0-9_]{2,20}$'),
+  at timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table public.badges enable row level security;
+grant select, insert on public.badges to authenticated;
+drop policy if exists badges_read on public.badges;
+create policy badges_read on public.badges for select using (public.is_club());
+drop policy if exists badges_own on public.badges;
+create policy badges_own on public.badges for insert with check (user_id = auth.uid() and public.is_club());
+
 -- ---------- football-IQ league ----------
 -- Weekly table (Monday to Sunday, Buchen time) for the whole club: per game the best result of the week counts,
 -- accuracy × level (easy 1, medium 1.25, hard 1.5). Only names and points are shown, single results stay private.

@@ -83,6 +83,12 @@ check((await page.locator('.band .card.live').innerText()).match(/\b(6[4-7])'/),
 await shot('05l-live');
 await go('ev/' + liveId); check(await page.locator('.card.live .live-goals span').count() === 3, 'match page lists the goals');
 await page.evaluate(async id => { const S = await import(new URL('js/store.js', location.href).href); delete S.data().events.find(x => x.id === id).live; }, liveId);
+// badges: earned ones show on home once and on the profile (all 14 for a player, the missing ones greyed)
+await go('');
+check(await page.locator('.card.badge-new').count() === 1, 'new badge card on home');
+await go('me'); check(await page.locator('.card.badges .badge').count() === 14 && await page.locator('.badge.got').count() >= 1, 'profile lists badges');
+await shot('05b-badges');
+await go(''); check(await page.locator('.card.badge-new').count() === 0, 'badge card gone once seen');
 // prediction game: tip the next match (hidden others), see the table, answer a bonus question
 check(tl.includes('#/tips'), 'player has the predictions tile');
 await go('tips'); check(await page.locator('.card.tip:not(.done)').count() >= 1, 'an open match to tip');

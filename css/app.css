@@ -402,3 +402,14 @@ body.playing .toast { z-index: 50; }
 .notice-ic svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .band .card.live { color: var(--ink, #111); background: var(--card, #fff); }
 .card.live .live-s { color: var(--ink, #111); }
+
+/* badges */
+.card.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 8px; }
+.badge { display: grid; justify-items: center; text-align: center; gap: 3px; opacity: .38; filter: grayscale(1); }
+.badge.got { opacity: 1; filter: none; }
+.badge b { font-size: 12.5px; line-height: 1.15; } .badge small { font-size: 10.5px; color: var(--muted); line-height: 1.2; }
+.medal { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(circle at 35% 30%, #e8344f, #9c0c22); box-shadow: 0 0 0 3px #f2c14e, 0 2px 6px rgba(0,0,0,.25); }
+.medal svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.badge-new .notice-ic.medal { width: 36px; height: 36px; color: #fff; }
+.badge-new .notice-ic.medal svg { width: 18px; height: 18px; }

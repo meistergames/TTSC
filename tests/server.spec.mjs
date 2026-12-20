@@ -307,6 +307,15 @@ try {
     check((await fetch(url + `rest/v1/bonus_questions?id=eq.${qid}`, { method: 'PATCH', headers: H(aTok), body: JSON.stringify({ answer: '1–3' }) })).ok && psql(`select answer from bonus_questions where id = '${qid}'`) === '1–3', 'admin sets the answer');
   }
 
+  // badges: everyone saves only their own, the club reads all
+  {
+    const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;
+    const add = (tok, uid, key) => fetch(url + 'rest/v1/badges?on_conflict=user_id,key', { method: 'POST', headers: { ...H(tok), Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify([{ user_id: uid, key }]) });
+    check((await add(pTok, sub(pTok), 'goal1')).ok && (await add(pTok, sub(pTok), 'goal1')).ok, 'a player saves his badge (twice is fine)');
+    check(!(await add(pTok, sub(stTok), 'goal1')).ok, 'nobody saves a badge for someone else');
+    check((await (await fetch(url + 'rest/v1/badges?select=key&user_id=eq.' + sub(pTok), { headers: H(stTok) })).json()).length === 1, 'club members see badges');
+  }
+
   // import link (board): loads season stats; a player is refused
   {
     const payload = Buffer.from(JSON.stringify({ kind: 'season_stats', season: '2026/27', source: 'https://www.fussball.de', rows: [['Link Spieler', 3, 210, 1], ['Zweiter Spieler', 1, 45, 0]] })).toString('base64url');

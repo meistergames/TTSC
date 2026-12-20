@@ -83,8 +83,8 @@ export function reload() {
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
     R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
-    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA]) => {
+    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -108,12 +108,13 @@ export function reload() {
     n.iqBoard = { now: board(iqNow), last: board(iqLast) };
     n.tips = tips.map(x => ({ eid: x.event_id, uid: x.user_id, name: x.name || '', us: x.us, them: x.them, joker: x.joker }));
     n.bonusQ = bonusQ.map(q => ({ id: q.id, q: q.question, choices: q.choices, points: q.points, closes: q.closes, answer: q.answer }));
+    n.badges = badges.map(b => ({ uid: b.user_id, key: b.key, at: b.at }));
     n.bonusA = bonusA.map(a => ({ qid: a.question_id, uid: a.user_id, name: a.name || '', answer: a.answer }));
     n.taskDone = taskDone.map(d => ({ tid: d.task_id, pid: d.player_id, amount: d.amount != null ? +d.amount : null, note: d.note || '', at: d.done_at }));
     n.invites = invites;
     n.season = season;
     n.config = Object.fromEntries(config.map(c => [c.key, c.value]));
-    n.loaded = true; db = n; status.error = null;
+    n.loaded = true; db = n; status.error = null; status.fresh = true;
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(n)); } catch (e) { /* full or private: fine */ }
   }).catch(e => {
     status.error = e.message;
@@ -391,6 +392,50 @@ export const liveMatches = () => db.events.filter(e => e.type === 'match' && e.l
 export function liveMinute(l, now = Date.now()) {
   const m = (k, base, cap) => { if (!k) return null; const x = base + Math.floor((now - new Date(k).getTime()) / 60000); return x > cap ? cap + '+' : String(Math.max(base, x)); };
   return l.phase === '1' ? m(l.k1, 1, 45) : l.phase === '2' ? m(l.k2, 46, 90) : null;
+}
+
+// ---------- badges ----------
+// key, icon, who can earn it (p = plays football), and the test on that person's own data
+export const BADGES = [
+  { k: 'train10', ic: 'cone', p: 1, ok: c => c.st.tAtt >= 10 },
+  { k: 'iron', ic: 'check', p: 1, ok: c => c.st.trainings >= 10 && c.st.tRate >= 90 },
+  { k: 'goal1', ic: 'ball', p: 1, ok: c => c.st.g >= 1 },
+  { k: 'hattrick', ic: 'ball', p: 1, ok: c => c.hat },
+  { k: 'goals10', ic: 'ball', p: 1, ok: c => c.st.g >= 10 },
+  { k: 'assist5', ic: 'flag', p: 1, ok: c => c.st.a >= 5 },
+  { k: 'motm1', ic: 'star', p: 1, ok: c => c.motm >= 1 },
+  { k: 'motm3', ic: 'star', p: 1, ok: c => c.motm >= 3 },
+  { k: 'tasks5', ic: 'check', p: 1, ok: c => c.tasks >= 5 },
+  { k: 'exact1', ic: 'tips', ok: c => c.exact >= 1 },
+  { k: 'exact3', ic: 'tips', ok: c => c.exact >= 3 },
+  { k: 'jury5', ic: 'star', ok: c => c.rated >= 5 },
+  { k: 'iqweek', ic: 'bulb', ok: c => c.iqWin },
+  { k: 'iq300', ic: 'bulb', ok: c => c.iqBest >= 300 },
+];
+export const badgesOf = uid => (db.badges || []).filter(b => b.uid === uid).sort((a, b) => a.at.localeCompare(b.at));
+// what I have earned now from my own data (only adds, never takes away)
+export function earnable(u = me()) {
+  if (!u || !ROLES.includes(u.role)) return [];
+  const plays = isPlaying(u), st = playerStats(u.id);
+  const hat = db.events.some(e => (matchStats(e.id)[u.id]?.g || 0) >= 3);
+  const motm = motmCounts().find(m => m.pid === u.id)?.n || 0;
+  const tasks = (db.tasks || []).filter(k => taskDoneBy(k, u.id)).length;
+  const exact = (db.tips || []).filter(t => t.uid === u.id && event(t.eid)?.result && t.us === event(t.eid).result.us && t.them === event(t.eid).result.them).length;
+  const rated = new Set((db.ratings || []).filter(r => r.rater === u.id).map(r => r.eid)).size;
+  const last = iqLeague(-1), now = iqLeague(0);
+  const iqWin = !!last[0] && last[0].pid === u.id && last[0].points > 0;
+  const iqBest = Math.max(0, ...[...last, ...now].filter(r => r.pid === u.id).map(r => r.points));
+  const c = { st, hat, motm, tasks, exact, rated, iqWin, iqBest }, have = new Set(badgesOf(u.id).map(b => b.key));
+  return BADGES.filter(b => (!b.p || plays) && !have.has(b.k) && b.ok(c)).map(b => b.k);
+}
+export function awardBadges() {
+  // only on data just loaded from the server (or demo), so nothing is given twice from an old cache
+  if (mode === 'server' && !status.fresh) return [];
+  const u = me(), keys = earnable(u); if (!keys.length) return [];
+  const at = new Date().toISOString();
+  (db.badges ||= []).push(...keys.map(key => ({ uid: u.id, key, at }))); persist();
+  W(() => R.upsert('badges', keys.map(key => ({ user_id: u.id, key })), 'user_id,key', 'ignore'));
+  return keys;
 }
 
 // ---------- score prediction game ----------
@@ -831,5 +876,5 @@ function seed() {
   const bonusQ = [{ id: 'q1', q: 'TTSC ligi kaçıncı sırada bitirir?', choices: ['1–3', '4–6', '7–10', '11+'], points: 10, closes: soon, answer: null },
     { id: 'q2', q: 'Rückrunde’de takımın gol kralı kim olur?', choices: null, points: 8, closes: soon, answer: null }];
   const bonusA = users.slice(2, 8).map((u, i) => ({ qid: 'q1', uid: u.id, name: u.name, answer: ['1–3', '4–6', '4–6', '7–10', '1–3', '4–6'][i] }));
-  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, tips, bonusQ, bonusA, seen: {} };
+  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, tips, bonusQ, bonusA, badges: [], seen: {} };
 }
