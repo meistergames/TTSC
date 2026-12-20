@@ -64,5 +64,13 @@ check(to(r) === 'p2', 'task only to the chosen player');
 r = plan({ type: 'iqweek', rows: [{ name: 'Can', points: 412, player_id: 'p1' }], profiles: [...P, { id: 'm', name: 'Fan', role: 'member', lang: 'tr' }] });
 check(r.some(x => x.to === 'm' && x.body.includes('Can') && x.body.includes('412')) && r.find(x => x.to === 'p1').body !== r.find(x => x.to === 'm').body, 'IQ week: everyone hears the winner, the winner gets his own line');
 
+// prediction points and the pushes around them
+{ const { tipPoints } = await import('../supabase/functions/notify/logic.js'); const e = { result_us: 3, result_them: 1 };
+  check(tipPoints({ us: 3, them: 1 }, e) === 4 && tipPoints({ us: 2, them: 0 }, e) === 3 && tipPoints({ us: 1, them: 0 }, e) === 2 && tipPoints({ us: 1, them: 1 }, e) === 0 && tipPoints({ us: 2, them: 0, joker: true }, e) === 6, 'tip points 4/3/2/0, joker doubles'); }
+r = plan({ type: 'rate', rows: [{ id: 'm1', type: 'match', opponent: 'SV Test', result_us: 3, result_them: 1 }], profiles: P, raters: P.map(p => p.id).filter(id => id !== 'p2'), tips: [{ user_id: 'p1', us: 3, them: 1, joker: false }] });
+check(to(r) === 'p1,p2' && r.find(x => x.to === 'p1').body.includes('+4') && !r.find(x => x.to === 'p2').body.includes('+'), 'result push: tip points for the tipper, rating prompt for who has not rated');
+r = plan({ type: 'tipremind', rows: [{ id: 'm2', type: 'match', opponent: 'SV Test', date: '2027-03-13', time: '15:00' }], profiles: P, tips: [{ user_id: 'p1', event_id: 'm2' }] });
+check(!r.some(x => x.to === 'p1') && r.some(x => x.to === 'p2') && r.every(x => x.url === '#/tips'), 'tip reminder only to who has not tipped');
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');

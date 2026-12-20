@@ -83,7 +83,8 @@ export function reload() {
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
     R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast]) => {
+    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -105,6 +106,9 @@ export function reload() {
     n.tasks = tasks.map(k => ({ id: k.id, title: k.title, body: k.body || '', unit: k.unit || '', target: k.target != null ? +k.target : null, due: k.due, players: k.players, by: k.created_by, at: k.created_at }));
     const board = rows => (Array.isArray(rows) ? rows : []).map(r => ({ pid: r.player_id, name: r.name, points: r.points, games: r.games, plays: r.plays }));
     n.iqBoard = { now: board(iqNow), last: board(iqLast) };
+    n.tips = tips.map(x => ({ eid: x.event_id, uid: x.user_id, name: x.name || '', us: x.us, them: x.them, joker: x.joker }));
+    n.bonusQ = bonusQ.map(q => ({ id: q.id, q: q.question, choices: q.choices, points: q.points, closes: q.closes, answer: q.answer }));
+    n.bonusA = bonusA.map(a => ({ qid: a.question_id, uid: a.user_id, name: a.name || '', answer: a.answer }));
     n.taskDone = taskDone.map(d => ({ tid: d.task_id, pid: d.player_id, amount: d.amount != null ? +d.amount : null, note: d.note || '', at: d.done_at }));
     n.invites = invites;
     n.season = season;
@@ -153,7 +157,7 @@ export const isTeam = u => !!u && TEAM.includes(u.role);
 
 // Who may open which module. The same rules are enforced on the server (supabase/schema.sql).
 const PERMS = {
-  cal: ROLES, msg: TEAM, stats: ROLES, games: ROLES, club: ROLES,
+  cal: ROLES, msg: TEAM, stats: ROLES, games: ROLES, club: ROLES, tips: ROLES,
   players: ['coach', 'board', 'admin'], members: ['board', 'admin'], building: ['board', 'admin'],
 };
 // tasks: everyone who plays, the coaches and the admin
@@ -380,6 +384,73 @@ export function iqLeague(offset = 0) {
   return rows.sort((a, b) => b.points - a.points || a.plays - b.plays);
 }
 
+// ---------- score prediction game ----------
+// exact 4, goal difference 3, outcome 2; doubled with a joker (3 per season, July–June); others' tips visible from kick-off
+export const JOKERS = 3;
+const kick = e => new Date(`${e.date}T${e.time || '15:00'}:00`).getTime();
+export const tipOpen = e => !!e && e.type === 'match' && Date.now() < kick(e);
+export function tipPoints(t, e) {
+  if (!e?.result) return null;
+  const d = t.us - t.them, r = e.result.us - e.result.them;
+  return (t.us === e.result.us && t.them === e.result.them ? 4 : d === r ? 3 : Math.sign(d) === Math.sign(r) ? 2 : 0) * (t.joker ? 2 : 1);
+}
+export const seasonStart = (d = TODAY()) => `${+d.slice(0, 4) - (+d.slice(5, 7) < 7 ? 1 : 0)}-07-01`;
+const inSeason = (date, from = seasonStart()) => date >= from && date < `${+from.slice(0, 4) + 1}-07-01`;
+export const myTip = eid => (db.tips || []).find(x => x.eid === eid && x.uid === db.session.userId) || null;
+export const tipsOf = eid => (db.tips || []).filter(x => x.eid === eid);
+export const jokersLeft = () => JOKERS - (db.tips || []).filter(x => x.uid === db.session.userId && x.joker && inSeason(event(x.eid)?.date || '')).length;
+export function saveTip(eid, us, them, joker) {
+  const u = me(), e = event(eid); if (!u || !tipOpen(e)) return false;
+  db.tips = (db.tips || []).filter(x => !(x.eid === eid && x.uid === u.id));
+  db.tips.push({ eid, uid: u.id, name: u.name, us, them, joker }); persist();
+  W(() => R.upsert('predictions', [{ event_id: eid, user_id: u.id, us, them, joker }], 'event_id,user_id'));
+  return true;
+}
+// matches of the season to tip: upcoming (open) and played
+export const tipMatches = () => db.events.filter(e => e.type === 'match' && inSeason(e.date)).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+// table: season (tips + bonus) or the last week (Mon–Sun) with a played match
+export function lastTipWeek() {
+  const played = tipMatches().filter(e => e.result).map(e => e.date).sort(); if (!played.length) return null;
+  const d = new Date(played[played.length - 1] + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  const from = d.toISOString().slice(0, 10); d.setDate(d.getDate() + 6); return { from, to: d.toISOString().slice(0, 10) };
+}
+export function tipTable(kind = 'season') {
+  const wk = kind === 'week' ? lastTipWeek() : null; if (kind === 'week' && !wk) return [];
+  const by = {}, row = (uid, name) => (by[uid] ||= { uid, name, points: 0, exact: 0, tips: 0 });
+  (db.tips || []).forEach(x => { const e = event(x.eid); if (!e?.result || !inSeason(e.date) || (wk && (e.date < wk.from || e.date > wk.to))) return;
+    const r = row(x.uid, x.name || user(x.uid)?.name || ''), p = tipPoints(x, e); r.points += p; r.tips++; if (x.us === e.result.us && x.them === e.result.them) r.exact++; });
+  if (!wk) bonusQuestions().forEach(q => { if (q.answer == null) return; (db.bonusA || []).filter(a => a.qid === q.id).forEach(a => {
+    const r = row(a.uid, a.name || user(a.uid)?.name || ''); if (sameAnswer(a.answer, q.answer)) r.points += q.points; }); });
+  return Object.values(by).sort((a, b) => b.points - a.points || b.exact - a.exact || a.tips - b.tips);
+}
+// bonus questions
+const sameAnswer = (a, b) => String(a).trim().toLocaleLowerCase('tr') === String(b).trim().toLocaleLowerCase('tr');
+export const bonusQuestions = () => (db.bonusQ || []).slice();
+export const bonusOpen = q => Date.now() < new Date(q.closes).getTime();
+export const myBonus = qid => (db.bonusA || []).find(a => a.qid === qid && a.uid === db.session.userId)?.answer ?? null;
+export const bonusAnswers = qid => (db.bonusA || []).filter(a => a.qid === qid);
+export const bonusRight = (q, answer) => q.answer != null && answer != null && sameAnswer(answer, q.answer);
+export function saveBonus(qid, answer) {
+  const u = me(), q = (db.bonusQ || []).find(x => x.id === qid); if (!u || !q || !bonusOpen(q)) return false;
+  db.bonusA = (db.bonusA || []).filter(a => !(a.qid === qid && a.uid === u.id)); db.bonusA.push({ qid, uid: u.id, name: u.name, answer }); persist();
+  W(() => R.upsert('bonus_answers', [{ question_id: qid, user_id: u.id, answer }], 'question_id,user_id'));
+  return true;
+}
+export function addBonusQuestion(q) {
+  const row = { question: q.q, choices: q.choices && q.choices.length ? q.choices : null, points: q.points, closes: q.closes };
+  const id = crypto.randomUUID();
+  (db.bonusQ ||= []).push({ id, q: q.q, choices: row.choices, points: q.points, closes: q.closes, answer: null }); persist();
+  W(() => R.insert('bonus_questions', { ...row, id }));
+}
+export function setBonusAnswer(qid, answer) {
+  const q = (db.bonusQ || []).find(x => x.id === qid); if (!q) return; q.answer = answer || null; persist();
+  W(() => R.update('bonus_questions', 'id=eq.' + qid, { answer: answer || null }));
+}
+export function deleteBonusQuestion(qid) {
+  db.bonusQ = (db.bonusQ || []).filter(x => x.id !== qid); db.bonusA = (db.bonusA || []).filter(a => a.qid !== qid); persist();
+  W(() => R.remove('bonus_questions', 'id=eq.' + qid));
+}
+
 // ---------- coach's tasks ----------
 // for a player: his tasks, open ones first; for coaches and the admin: all tasks
 export function tasksFor(u) {
@@ -395,8 +466,10 @@ export const taskDoneBy = (k, pid) => { const a = taskAnswer(k.id, pid); return 
 export const openTasks = u => isPlaying(u) ? tasksFor(u).filter(k => !taskDoneBy(k, u.id) && (!k.due || k.due >= TODAY())) : [];
 export function saveTask(k) {
   const row = { title: k.title, body: k.body || null, unit: k.unit || null, target: k.target || null, due: k.due || null, players: k.players && k.players.length ? k.players : null };
-  if (mode === 'demo') { (db.tasks ||= []).unshift({ ...row, id: 'k' + Date.now(), unit: row.unit || '', body: row.body || '', by: db.session.userId, at: new Date().toISOString() }); persist(); return; }
-  W(() => R.insert('tasks', { ...row, created_by: db.session.userId }));
+  // shown at once (own id), then saved
+  const id = crypto.randomUUID();
+  (db.tasks ||= []).unshift({ ...row, id, unit: row.unit || '', body: row.body || '', by: db.session.userId, at: new Date().toISOString() }); persist();
+  W(() => R.insert('tasks', { ...row, id, created_by: db.session.userId }));
 }
 export function deleteTask(id) {
   db.tasks = (db.tasks || []).filter(k => k.id !== id); db.taskDone = (db.taskDone || []).filter(d => d.tid !== id); persist();
@@ -740,5 +813,14 @@ function seed() {
     { id: 'k2', title: 'Video izle', body: 'Son maçın ilk yarısını izle, iki pozisyonunu not al.', unit: '', target: null, due: null, players: [tPl[0].id], by: tCoach.id, at: new Date().toISOString() },
   ];
   const taskDone = tPl.slice(1, 6).map((p, i) => ({ tid: 'k1', pid: p.id, amount: [15, 9, 21, 4, 12][i], note: '', at: new Date().toISOString() }));
-  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, seen: {} };
+  // prediction game (invented): most people tipped the played matches, a few the next one; two bonus questions
+  const tips = [], nextM = events.filter(e => e.type === 'match' && !e.result && e.date >= new Date().toISOString().slice(0, 10)).sort((a, b) => a.date.localeCompare(b.date))[0];
+  events.filter(e => e.type === 'match' && e.result).forEach(e => users.forEach(u => { if (R() < 0.3) return;
+    tips.push({ eid: e.id, uid: u.id, name: u.name, us: Math.floor(R() * 4), them: Math.floor(R() * 3), joker: R() < 0.05 }); }));
+  if (nextM) users.slice(0, 6).forEach(u => tips.push({ eid: nextM.id, uid: u.id, name: u.name, us: 1 + Math.floor(R() * 3), them: Math.floor(R() * 2), joker: false }));
+  const soon = new Date(Date.now() + 20 * 864e5).toISOString();
+  const bonusQ = [{ id: 'q1', q: 'TTSC ligi kaçıncı sırada bitirir?', choices: ['1–3', '4–6', '7–10', '11+'], points: 10, closes: soon, answer: null },
+    { id: 'q2', q: 'Rückrunde’de takımın gol kralı kim olur?', choices: null, points: 8, closes: soon, answer: null }];
+  const bonusA = users.slice(2, 8).map((u, i) => ({ qid: 'q1', uid: u.id, name: u.name, answer: ['1–3', '4–6', '4–6', '7–10', '1–3', '4–6'][i] }));
+  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, tips, bonusQ, bonusA, seen: {} };
 }

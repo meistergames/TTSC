@@ -369,3 +369,21 @@ body.playing .toast { z-index: 50; }
 .pick { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; } .pick .chip { display: inline-flex; align-items: center; gap: 6px; }
 .league .row.me { background: var(--red-soft); } .league .rank { width: 22px; font: 700 17px 'Barlow Condensed', sans-serif; color: var(--muted); } .league .row:first-child .rank { color: #B07A00; }
 .league .row b { font: 700 19px 'Barlow Condensed', sans-serif; }
+
+/* prediction game */
+.card.tip { display: grid; gap: 10px; }
+.tip-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tip-h b { font-size: 15px; }
+.tip-h .res { font-family: var(--font-display, inherit); font-weight: 800; font-size: 18px; }
+.tip-score { display: flex; justify-content: center; align-items: center; gap: 14px; }
+.tip-score > b { font-size: 24px; }
+.tip-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tip-foot .chip { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.tip-foot .chip.off { opacity: .45; }
+.tip-dist { display: flex; height: 18px; border-radius: 9px; overflow: hidden; font-size: 11px; font-style: normal; }
+.tip-dist i { display: flex; align-items: center; justify-content: center; color: #fff; font-style: normal; min-width: 0; overflow: hidden; }
+.tip-dist .w { background: #1f8a4c; } .tip-dist .d { background: #8a8f98; } .tip-dist .l { background: #C8102E; }
+.ok-t { color: #1f8a4c; }
+.card.bonus { display: grid; gap: 8px; }
+.bonus-in { display: flex; gap: 8px; } .bonus-in select, .bonus-in input { flex: 1; min-width: 0; }
+.pill { white-space: nowrap; }

@@ -274,6 +274,39 @@ try {
     check((await get(cTok, `task_done?select=amount&task_id=eq.${mine.id}`)).length === 1 && (await get(stTok, 'task_done?select=amount')).length === 0, 'coach sees the answers');
   }
 
+  // prediction game: tips until kick-off, hidden from others until then; 3 jokers a season; bonus questions by the board
+  {
+    const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;
+    const tip = (tok, eid, us, them, joker = false) => fetch(url + 'rest/v1/predictions?on_conflict=event_id,user_id', { method: 'POST', headers: { ...H(tok), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ event_id: eid, user_id: sub(tok), us, them, joker }) });
+    const get = async (tok, q) => (await (await fetch(url + 'rest/v1/' + q, { headers: H(tok) })).json());
+    const future = n => psql(`insert into events (type, opponent, home, date, time) values ('match', 'Tipp FC ${n}', true, current_date + ${n}, '15:00') returning id`);
+    const e1 = future(5);
+    check((await tip(pTok, e1, 2, 1)).ok && (await tip(stTok, e1, 1, 1)).ok, 'player and club member tip an upcoming match');
+    check((await tip(pTok, e1, 3, 1)).ok && psql(`select us from predictions where event_id = '${e1}' and user_id = '${sub(pTok)}'`) === '3', 'a tip can be changed before kick-off');
+    check((await get(stTok, `predictions?select=user_id,name&event_id=eq.${e1}`)).length === 1, 'others\' tips hidden before kick-off');
+    check(!(await fetch(url + 'rest/v1/predictions', { method: 'POST', headers: H(stTok), body: JSON.stringify({ event_id: e1, user_id: sub(pTok), us: 9, them: 0 }) })).ok, 'nobody tips for someone else');
+    psql(`update events set date = current_date - 1 where id = '${e1}'`);
+    const seen = await get(stTok, `predictions?select=user_id,name&event_id=eq.${e1}`);
+    check(seen.length === 2 && seen.every(x => x.name), 'after kick-off everyone sees all tips with names');
+    check(!(await tip(pTok, e1, 0, 0)).ok, 'no tip changes after kick-off');
+    const js = [6, 7, 8, 9].map(future);
+    const jr = []; for (const e of js) jr.push((await tip(pTok, e, 1, 0, true)).ok);
+    check(jr[0] && jr[1] && jr[2] && !jr[3], 'only three jokers per season');
+    // bonus questions
+    const q = async (tok, body) => fetch(url + 'rest/v1/bonus_questions', { method: 'POST', headers: { ...H(tok), Prefer: 'return=representation' }, body: JSON.stringify(body) });
+    check(!(await q(pTok, { question: 'Platz?', closes: new Date(Date.now() + 864e5).toISOString() })).ok, 'a player cannot add bonus questions');
+    const qr = await q(aTok, { question: 'Platz am Ende?', choices: ['1–3', '4–6'], points: 10, closes: new Date(Date.now() + 864e5).toISOString() });
+    const qid = qr.ok ? (await qr.json())[0].id : null;
+    check(!!qid, 'admin adds a bonus question');
+    const ans = (tok, a) => fetch(url + 'rest/v1/bonus_answers?on_conflict=question_id,user_id', { method: 'POST', headers: { ...H(tok), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ question_id: qid, user_id: sub(tok), answer: a }) });
+    check((await ans(pTok, '1–3')).ok && (await ans(stTok, '4–6')).ok, 'player and club member answer');
+    check((await get(stTok, `bonus_answers?select=user_id&question_id=eq.${qid}`)).length === 1, 'answers hidden while the question is open');
+    psql(`update bonus_questions set closes = now() - interval '1 minute' where id = '${qid}'`);
+    check(!(await ans(pTok, '4–6')).ok, 'no answer changes after the deadline');
+    check((await get(stTok, `bonus_answers?select=user_id&question_id=eq.${qid}`)).length === 2, 'answers visible once closed');
+    check((await fetch(url + `rest/v1/bonus_questions?id=eq.${qid}`, { method: 'PATCH', headers: H(aTok), body: JSON.stringify({ answer: '1–3' }) })).ok && psql(`select answer from bonus_questions where id = '${qid}'`) === '1–3', 'admin sets the answer');
+  }
+
   // import link (board): loads season stats; a player is refused
   {
     const payload = Buffer.from(JSON.stringify({ kind: 'season_stats', season: '2026/27', source: 'https://www.fussball.de', rows: [['Link Spieler', 3, 210, 1], ['Zweiter Spieler', 1, 45, 0]] })).toString('base64url');

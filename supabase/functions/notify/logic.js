@@ -7,28 +7,28 @@ const TXT = {
     coachNote: 'Antrenöründen yeni not', coachNoteBody: '{name} sana bir not yazdı.',
     feedback: 'Oyuncudan geri bildirim', feedbackBody: '{name} antrenörlere yazdı.',
     remind: 'Cevabın bekleniyor', remindBody: '{event} · {when}. Geliyor musun?', board: 'Yönetim',
-    iqWeek: 'Futbol zekası ligi', iqWeekBody: 'Geçen haftanın birincisi: {name} ({points} puan). Yeni hafta başladı!', iqWeekWin: 'Geçen haftanın birincisi sensin ({points} puan)! Yeni hafta başladı.', task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
+    iqWeek: 'Futbol zekası ligi', iqWeekBody: 'Geçen haftanın birincisi: {name} ({points} puan). Yeni hafta başladı!', iqWeekWin: 'Geçen haftanın birincisi sensin ({points} puan)! Yeni hafta başladı.', tipRemind: 'Tahminini yaptın mı?', tipRemindBody: '{event} · {when}. Skor tahminin bekleniyor.', tipPts: 'Tahminin {tip}: +{pts} puan.', tipZero: 'Tahminin {tip}: bu sefer puan yok.', tipWeek: 'Tahmin oyunu', tipWeekBody: 'Geçen haftanın en iyi tahmincisi: {name} ({points} puan).', tipWeekWin: 'Geçen haftanın en iyi tahmincisi sensin ({points} puan)!', task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
   },
   de: {
     newEvent: 'Neuer Termin', newEvents: '{n} neue Termine', training: 'Training', match: 'Spiel', event: 'Termin',
     coachNote: 'Neue Notiz von deinem Trainer', coachNoteBody: '{name} hat dir eine Notiz geschrieben.',
     feedback: 'Feedback von einem Spieler', feedbackBody: '{name} hat den Trainern geschrieben.',
     remind: 'Deine Antwort fehlt', remindBody: '{event} · {when}. Bist du dabei?', board: 'Vorstand',
-    iqWeek: 'Fußball-IQ-Liga', iqWeekBody: 'Sieger letzte Woche: {name} ({points} Punkte). Die neue Woche läuft!', iqWeekWin: 'Du hast letzte Woche gewonnen ({points} Punkte)! Die neue Woche läuft.', task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
+    iqWeek: 'Fußball-IQ-Liga', iqWeekBody: 'Sieger letzte Woche: {name} ({points} Punkte). Die neue Woche läuft!', iqWeekWin: 'Du hast letzte Woche gewonnen ({points} Punkte)! Die neue Woche läuft.', tipRemind: 'Schon getippt?', tipRemindBody: '{event} · {when}. Dein Tipp fehlt noch.', tipPts: 'Dein Tipp {tip}: +{pts} Punkte.', tipZero: 'Dein Tipp {tip}: diesmal keine Punkte.', tipWeek: 'Tippspiel', tipWeekBody: 'Bester Tipper letzte Woche: {name} ({points} Punkte).', tipWeekWin: 'Du warst letzte Woche der beste Tipper ({points} Punkte)!', task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
   },
   en: {
     newEvent: 'New event', newEvents: '{n} new events', training: 'Training', match: 'Match', event: 'Event',
     coachNote: 'New note from your coach', coachNoteBody: '{name} wrote you a note.',
     feedback: 'Feedback from a player', feedbackBody: '{name} wrote to the coaches.',
     remind: 'Your answer is missing', remindBody: '{event} · {when}. Are you in?', board: 'Board',
-    iqWeek: 'Football IQ league', iqWeekBody: 'Last week\'s winner: {name} ({points} points). A new week has started!', iqWeekWin: 'You won last week ({points} points)! A new week has started.', task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
+    iqWeek: 'Football IQ league', iqWeekBody: 'Last week\'s winner: {name} ({points} points). A new week has started!', iqWeekWin: 'You won last week ({points} points)! A new week has started.', tipRemind: 'Made your prediction?', tipRemindBody: '{event} · {when}. Your score prediction is missing.', tipPts: 'Your tip {tip}: +{pts} points.', tipZero: 'Your tip {tip}: no points this time.', tipWeek: 'Prediction game', tipWeekBody: "Last week's best predictor: {name} ({points} points).", tipWeekWin: 'You were the best predictor last week ({points} points)!', task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
   },
   fr: {
     newEvent: 'Nouvel événement', newEvents: '{n} nouveaux événements', training: 'Entraînement', match: 'Match', event: 'Événement',
     coachNote: 'Nouvelle note de ton entraîneur', coachNoteBody: '{name} t’a écrit une note.',
     feedback: 'Retour d’un joueur', feedbackBody: '{name} a écrit aux entraîneurs.',
     remind: 'Ta réponse manque', remindBody: '{event} · {when}. Tu viens ?', board: 'Comité',
-    iqWeek: 'Ligue QI football', iqWeekBody: 'Vainqueur de la semaine dernière : {name} ({points} points). Nouvelle semaine !', iqWeekWin: 'Tu as gagné la semaine dernière ({points} points) ! Nouvelle semaine.', task: 'Nouvelle tâche : {title}', taskBody: 'Ton entraîneur t’a donné une tâche.', rate: 'Fin du match : {score}', rateBody: 'Note les joueurs – tes votes désignent le joueur du match.',
+    iqWeek: 'Ligue QI football', iqWeekBody: 'Vainqueur de la semaine dernière : {name} ({points} points). Nouvelle semaine !', iqWeekWin: 'Tu as gagné la semaine dernière ({points} points) ! Nouvelle semaine.', tipRemind: 'Pronostic fait ?', tipRemindBody: '{event} · {when}. Il manque ton pronostic.', tipPts: 'Ton pronostic {tip} : +{pts} points.', tipZero: 'Ton pronostic {tip} : pas de points cette fois.', tipWeek: 'Pronostics', tipWeekBody: 'Meilleur pronostiqueur la semaine dernière : {name} ({points} points).', tipWeekWin: 'Tu as été le meilleur pronostiqueur la semaine dernière ({points} points) !', task: 'Nouvelle tâche : {title}', taskBody: 'Ton entraîneur t’a donné une tâche.', rate: 'Fin du match : {score}', rateBody: 'Note les joueurs – tes votes désignent le joueur du match.',
   },
 };
 const LOC = { tr: 'tr-TR', de: 'de-DE', en: 'en-GB', fr: 'fr-FR' };
@@ -53,7 +53,7 @@ function title(e, lang) {
 
 /**
  * @param {object} a
- * @param {'messages'|'events'|'notes'|'reminders'|'rate'|'tasks'|'iqweek'} a.type
+ * @param {'messages'|'events'|'notes'|'reminders'|'rate'|'tasks'|'iqweek'|'tipremind'|'tipweek'} a.type
  * @param {object[]} [a.rows]    new rows (for messages/events/notes)
  * @param {object[]} a.profiles  {id, name, role, plays, lang}
  * @param {object[]} [a.events]  upcoming events (reminders)
@@ -62,7 +62,13 @@ function title(e, lang) {
  * @param {string[]} [a.raters]  who already rated the match (rate)
  * @returns {{to: string, title: string, body: string, url: string, tag: string}[]}
  */
-export function plan({ type, rows = [], profiles, events = [], rsvps = [], today, raters = [] }) {
+// prediction points: exact 4, goal difference 3, outcome 2; doubled with a joker
+export function tipPoints(t, e) {
+  if (e.result_us == null) return 0;
+  const d = t.us - t.them, r = e.result_us - e.result_them;
+  return (t.us === e.result_us && t.them === e.result_them ? 4 : d === r ? 3 : Math.sign(d) === Math.sign(r) ? 2 : 0) * (t.joker ? 2 : 1);
+}
+export function plan({ type, rows = [], profiles, events = [], rsvps = [], today, raters = [], tips = [] }) {
   const byId = Object.fromEntries(profiles.map(p => [p.id, p]));
   const out = [];
   const push = (p, t, body, url, tag) => out.push({ to: p.id, title: t, body, url, tag });
@@ -110,11 +116,24 @@ export function plan({ type, rows = [], profiles, events = [], rsvps = [], today
       push(p, tx(p.lang, 'task', { title: k.title }), k.body ? String(k.body).slice(0, 80) : tx(p.lang, 'taskBody'), '#/tasks', 'task-' + k.id);
 
   // the score is in: everyone in the club who has not rated the players yet (turned-off notifications: their choice)
+  // (also: everyone who tipped hears his points; one notification with both parts)
   if (type === 'rate') for (const e of rows) {
     const done = new Set(raters), score = `TTSC ${e.result_us}:${e.result_them} ${e.opponent || ''}`.trim();
-    for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
-      if (!done.has(p.id)) push(p, tx(p.lang, 'rate', { score }), tx(p.lang, 'rateBody'), '#/ev/' + e.id, 'rate-' + e.id);
+    for (const p of profiles.filter(x => isMember(x) || x.role === 'member')) {
+      const tip = tips.find(x => x.user_id === p.id), parts = [];
+      if (tip) { const pts = tipPoints(tip, e); parts.push(tx(p.lang, pts ? 'tipPts' : 'tipZero', { tip: `${tip.us}:${tip.them}`, pts })); }
+      if (!done.has(p.id)) parts.push(tx(p.lang, 'rateBody'));
+      if (parts.length) push(p, tx(p.lang, 'rate', { score }), parts.join(' '), '#/ev/' + e.id, 'rate-' + e.id);
+    }
   }
+  // a day before kick-off: everyone in the club who has not tipped yet
+  if (type === 'tipremind') for (const e of rows)
+    for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
+      if (!tips.some(x => x.user_id === p.id && x.event_id === e.id)) push(p, tx(p.lang, 'tipRemind'), tx(p.lang, 'tipRemindBody', { event: title(e, p.lang), when: when(e, p.lang) }), '#/tips', 'tip-' + e.id);
+  // Monday: last week's best tipper
+  if (type === 'tipweek') for (const w of rows)
+    for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
+      push(p, tx(p.lang, 'tipWeek'), tx(p.lang, p.id === w.player_id ? 'tipWeekWin' : 'tipWeekBody', { name: w.name, points: w.points }), '#/tips', 'tip-week');
 
   // test from the database workflow: only the admins
   if (type === 'test') for (const p of profiles.filter(x => x.role === 'admin'))

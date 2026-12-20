@@ -451,4 +451,87 @@ language sql stable security definer set search_path = public as $$
   select * from public.iq_board(d) where public.is_club() $$;
 revoke execute on function public.iq_week_board(date) from anon;
 
+-- ---------- score prediction game (Tippspiel) ----------
+-- Everyone in the club predicts TTSC matches until kick-off; others' tips show from kick-off on.
+-- Points: exact 4, right goal difference 3, right outcome 2 (doubled with a joker; 3 jokers per season, July–June).
+-- Bonus questions per season (set by board/admin), answered until they close, scored once the answer is set.
+create table if not exists public.predictions (
+  event_id uuid not null references public.events (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  name text,
+  us smallint not null check (us between 0 and 30),
+  them smallint not null check (them between 0 and 30),
+  joker boolean not null default false,
+  at timestamptz not null default now(),
+  primary key (event_id, user_id)
+);
+create table if not exists public.bonus_questions (
+  id uuid primary key default gen_random_uuid(),
+  question text not null check (length(question) between 3 and 200),
+  choices text[],                -- null = free answer (number or text)
+  points int not null default 5 check (points between 1 and 50),
+  closes timestamptz not null,
+  answer text,                   -- set by board/admin when known
+  created_at timestamptz not null default now()
+);
+create table if not exists public.bonus_answers (
+  question_id uuid not null references public.bonus_questions (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  name text,
+  answer text not null check (length(answer) between 1 and 80),
+  at timestamptz not null default now(),
+  primary key (question_id, user_id)
+);
+alter table public.predictions enable row level security;
+alter table public.bonus_questions enable row level security;
+alter table public.bonus_answers enable row level security;
+
+-- the tipper's name goes with the tip, so the table works for club members who cannot read the team's profiles
+create or replace function public.tip_name() returns trigger language plpgsql security definer set search_path = public as $$
+begin new.name := (select name from profiles where id = new.user_id); return new; end $$;
+drop trigger if exists predictions_name on public.predictions;
+create trigger predictions_name before insert or update on public.predictions for each row execute function public.tip_name();
+drop trigger if exists bonus_answers_name on public.bonus_answers;
+create trigger bonus_answers_name before insert or update on public.bonus_answers for each row execute function public.tip_name();
+
+create or replace function public.tip_open(eid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from events e where e.id = eid and e.type = 'match' and now() < public.kickoff(e)) $$;
+create or replace function public.tip_started(eid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from events e where e.id = eid and now() >= public.kickoff(e)) $$;
+-- at most 3 jokers per season (July to June)
+create or replace function public.tip_jokers() returns trigger language plpgsql security definer set search_path = public as $$
+declare d date; s date;
+begin
+  if not new.joker then return new; end if;
+  select date into d from events where id = new.event_id;
+  s := make_date(extract(year from d)::int - case when extract(month from d) < 7 then 1 else 0 end, 7, 1);
+  if (select count(*) from predictions p join events e on e.id = p.event_id
+      where p.user_id = new.user_id and p.joker and p.event_id <> new.event_id and e.date >= s and e.date < s + interval '1 year') >= 3
+  then raise exception 'jokers used up'; end if;
+  return new;
+end $$;
+drop trigger if exists predictions_jokers on public.predictions;
+create trigger predictions_jokers before insert or update on public.predictions for each row execute function public.tip_jokers();
+
+drop policy if exists tips_read on public.predictions;
+create policy tips_read on public.predictions for select using (public.is_club() and (user_id = auth.uid() or public.tip_started(event_id)));
+drop policy if exists tips_add on public.predictions;
+create policy tips_add on public.predictions for insert with check (user_id = auth.uid() and public.is_club() and public.tip_open(event_id));
+drop policy if exists tips_change on public.predictions;
+create policy tips_change on public.predictions for update using (user_id = auth.uid() and public.tip_open(event_id)) with check (user_id = auth.uid() and public.tip_open(event_id));
+drop policy if exists tips_delete on public.predictions;
+create policy tips_delete on public.predictions for delete using (user_id = auth.uid() and public.tip_open(event_id));
+
+drop policy if exists bonus_q_read on public.bonus_questions;
+create policy bonus_q_read on public.bonus_questions for select using (public.is_club());
+drop policy if exists bonus_q_write on public.bonus_questions;
+create policy bonus_q_write on public.bonus_questions for all using (public.is_board()) with check (public.is_board());
+create or replace function public.bonus_open(qid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from bonus_questions q where q.id = qid and now() < q.closes) $$;
+drop policy if exists bonus_a_read on public.bonus_answers;
+create policy bonus_a_read on public.bonus_answers for select using (public.is_club() and (user_id = auth.uid() or not public.bonus_open(question_id)));
+drop policy if exists bonus_a_own on public.bonus_answers;
+create policy bonus_a_own on public.bonus_answers for all using (user_id = auth.uid() and public.bonus_open(question_id))
+  with check (user_id = auth.uid() and public.is_club() and public.bonus_open(question_id));
+
 notify pgrst, 'reload schema';

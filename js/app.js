@@ -46,10 +46,11 @@ const ICONS = {
   members: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.6M18 14.8c1.8.7 3 2.4 3.5 5.2',
   building: 'M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6',
   tasks: 'M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M8.5 12l2 2 4-4M8.5 17.5h7',
+  tips: 'M4 6h16v12H4zM12 6v12M4 12h3M17 12h3M9.5 9.5l1 1M14.5 13.5l-1 1M8 3v3M16 3v3',
   club: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 7l1.2 2.5 2.8.3-2 1.9.5 2.8L12 13.2 9.5 14.5l.5-2.8-2-1.9 2.8-.3z',
 };
 const MODS = [
-  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'tasks', c: '#C8102E' }, { k: 'stats', c: '#16834A' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
+  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'tasks', c: '#C8102E' }, { k: 'stats', c: '#16834A' }, { k: 'tips', c: '#C8102E' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
   { k: 'players', c: '#17181C', staff: true }, { k: 'members', c: '#6A3FB5', staff: true }, { k: 'building', c: '#8A5A2B', staff: true },
 ];
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -122,14 +123,15 @@ function badges(u) {
   if (S.isPlaying(u)) b.cal = S.upcoming().filter(e => relDay(e.date) && !S.rsvp(e.id, u.id)).length;
   if (S.can(u, 'players')) b.players = S.coachAlerts().filter(a => a.level === 'warn').length;
   if (S.isPlaying(u)) b.tasks = S.openTasks(u).length;
+  b.tips = S.tipMatches().filter(e => S.tipOpen(e) && !S.myTip(e.id) && relDay(e.date) !== null && e.date <= addDaysIso(7)).length;
   if (S.can(u, 'building')) b.building = S.repairs().filter(r => r.status === 'open').length;
   if (S.can(u, 'members')) b.members = S.memberSummary().open + (S.isAdmin(u) ? S.pendingUsers().length : 0);
   return b;
 }
 
 // ---------- router ----------
-const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask };
-const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks' };
+const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips };
+const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips' };
 // The back arrow goes one level up, not to the previous screen: a match → calendar,
 // a player → player tracking (staff) or player stats, any module (and its tabs) → home.
 function parentOf({ r }, u) {
@@ -221,6 +223,8 @@ function viewHome(_, u) {
   let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${next ? eventCard(next, u, true, true) : ''}</section>`;
   // modules first, as one block of four per row; staff modules have a grey icon
   const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
+  const tipDue = S.tipMatches().find(e => S.tipOpen(e) && !S.myTip(e.id) && e.date <= addDaysIso(7));
+  if (tipDue) html += `<a class="card notice rate-due" href="#/tips"><span class="notice-ic">${svg(ICONS.tips)}</span><span class="grow"><b>${t('tip_home')}</b><small>${teams(tipDue)} · ${fmtDate(tipDue.date)}</small></span><span class="chev">›</span></a>`;
   const due = S.rateDue();
   if (due) html += `<a class="card notice rate-due" href="#/ev/${due.id}"><span class="notice-ic">${ic('star')}</span><span class="grow"><b>${t('rate_players')}</b><small>${evTitle(due)}${due.result ? ` · ${due.result.us}:${due.result.them}` : ''}</small></span><span class="chev">›</span></a>`;
   html += `<div class="grid mods">${MODS.filter(m => S.can(u, m.k)).map(tile).join('')}</div>`;
@@ -281,6 +285,75 @@ function viewCal(_, u) {
 }
 
 // ---------- event detail ----------
+// ---------- score prediction game ----------
+const addDaysIso = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const teams = e => e.home ? `TTSC – ${esc(e.opponent)}` : `${esc(e.opponent)} – TTSC`;
+function viewTips(tab, u) {
+  if (!['matches', 'table', 'bonus'].includes(tab)) tab = 'matches';
+  const nav = tabsNav('tips', tab, [['matches', t('tip_matches')], ['table', t('tip_table')], ['bonus', t('tip_bonus')]]);
+  if (tab === 'table') return nav + tipTableView(u);
+  if (tab === 'bonus') return nav + bonusView(u);
+  const all = S.tipMatches(), open = all.filter(S.tipOpen).slice(0, 5), played = all.filter(e => !S.tipOpen(e)).reverse().slice(0, 6);
+  return nav + `<p class="small muted">${t('tip_rules', { n: S.jokersLeft() })}</p>
+    ${open.length ? open.map(e => tipCard(e)).join('') : `<div class="card empty">${t('tip_none_open')}</div>`}
+    ${played.length ? `<div class="sec-t">${t('tip_played')}</div>${played.map(e => tipDone(e, u)).join('')}` : ''}`;
+}
+// an open match: my tip with − / + for both sides, joker, save
+function tipCard(e) {
+  const m = S.myTip(e.id), us = m ? m.us : '', them = m ? m.them : '', canJoker = m?.joker || S.jokersLeft() > 0;
+  const step = (k, v) => `<span class="step big"><button data-act="tip-step" data-eid="${e.id}" data-k="${k}" data-d="-1">−</button><i id="tp-${k}-${e.id}">${v === '' ? '–' : v}</i><button data-act="tip-step" data-eid="${e.id}" data-k="${k}" data-d="1">+</button></span>`;
+  const [a, b] = e.home ? ['us', 'them'] : ['them', 'us'], val = { us, them };
+  return `<section class="card tip" data-eid="${e.id}"><div class="tip-h"><b>${teams(e)}</b><small class="muted">${fmtDate(e.date)} · ${e.time || ''}</small></div>
+    <div class="tip-score">${step(a, val[a])}<b>:</b>${step(b, val[b])}</div>
+    <div class="tip-foot"><label class="chip ${canJoker ? '' : 'off'}"><input type="checkbox" id="tj-${e.id}" ${m?.joker ? 'checked' : ''} ${canJoker ? '' : 'disabled'}> ${t('tip_joker')}</label>
+    <button class="btn ${m ? '' : 'primary'}" data-act="tip-save" data-eid="${e.id}">${m ? t('tip_change') : t('tip_save')}</button></div>
+    ${m ? `<p class="small muted">${t('tip_yours', { tip: `${m.us}:${m.them}` })}${m.joker ? ' · ' + t('tip_joker') : ''}</p>` : ''}</section>`;
+}
+// a started or played match: my tip and points, what everyone tipped
+function tipDone(e, u) {
+  const m = S.myTip(e.id), all = S.tipsOf(e.id), n = all.length;
+  const w = all.filter(x => x.us > x.them).length, d = all.filter(x => x.us === x.them).length, l = n - w - d;
+  const top = Object.entries(all.reduce((c, x) => (c[`${x.us}:${x.them}`] = (c[`${x.us}:${x.them}`] || 0) + 1, c), {})).sort((a, b) => b[1] - a[1])[0];
+  const pts = m ? S.tipPoints(m, e) : null, pct = x => n ? Math.round(x / n * 100) : 0;
+  return `<section class="card tip done"><div class="tip-h"><b>${teams(e)}</b>${e.result ? `<span class="res">${e.home ? `${e.result.us}:${e.result.them}` : `${e.result.them}:${e.result.us}`}</span>` : `<small class="muted">${t('tip_running')}</small>`}</div>
+    <p class="small">${m ? `${t('tip_yours', { tip: `${m.us}:${m.them}` })}${m.joker ? ' · ' + t('tip_joker') : ''}${pts != null ? ` · <b class="${pts ? 'ok-t' : ''}">+${pts}</b>` : ''}` : `<span class="muted">${t('tip_no_tip')}</span>`}</p>
+    ${n ? `<div class="tip-dist"><i style="flex:${w || .001}" class="w">${pct(w)}%</i><i style="flex:${d || .001}" class="d">${pct(d)}%</i><i style="flex:${l || .001}" class="l">${pct(l)}%</i></div>
+    <p class="small muted">${t('tip_dist', { n, top: top ? top[0] : '–' })}</p>` : ''}</section>`;
+}
+function tipTableView(u) {
+  const kind = S.pref('tip-kind') === 'week' ? 'week' : 'season', rows = S.tipTable(kind), wk = S.lastTipWeek(), mine = rows.findIndex(r => r.uid === u.id);
+  const row = (r, i) => `<div class="row ${r.uid === u.id ? 'me' : ''}"><span class="rank">${i + 1}</span><span class="grow">${esc(r.name)}<small>${t('tip_exact_n', { n: r.exact, t: r.tips })}</small></span><b>${r.points}</b></div>`;
+  return seg('tip-kind', kind, [['season', t('tip_season')], ['week', t('tip_week')]]) + (kind === 'week' && wk ? `<p class="small muted">${fmtDate(wk.from)} – ${fmtDate(wk.to)}</p>` : '') +
+    `<section class="card list league">${rows.length ? rows.slice(0, 20).map(row).join('') + (mine >= 20 ? row(rows[mine], mine) : '') : `<div class="row muted">${t('tip_table_empty')}</div>`}</section>`;
+}
+function bonusView(u) {
+  const qs = S.bonusQuestions(), board = S.isBoard(u);
+  const q1 = q => { const mine = S.myBonus(q.id), open = S.bonusOpen(q), all = S.bonusAnswers(q.id);
+    const dist = !open && all.length ? Object.entries(all.reduce((c, a) => (c[a.answer] = (c[a.answer] || 0) + 1, c), {})).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([a, c]) => `${esc(a)} (${c})`).join(' · ') : '';
+    const input = q.choices ? `<select id="ba-${q.id}"><option value="">–</option>${q.choices.map(c => `<option ${mine === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : `<input id="ba-${q.id}" maxlength="80" value="${esc(mine || '')}">`;
+    return `<section class="card bonus"><div class="tip-h"><b>${esc(q.q)}</b><span class="pill">${q.points} ${t('tip_pts')}</span></div>
+      ${open ? `<div class="bonus-in">${input}<button class="btn ${mine ? '' : 'primary'}" data-act="bonus-save" data-q="${q.id}">${mine ? t('tip_change') : t('tip_save')}</button></div><p class="small muted">${t('bonus_until', { d: fmtDate(q.closes.slice(0, 10)) })}</p>`
+        : `<p class="small">${mine ? t('bonus_yours', { a: esc(mine) }) : `<span class="muted">${t('bonus_none')}</span>`}${q.answer != null ? ` · ${t('bonus_answer', { a: esc(q.answer) })} ${mine != null ? (S.bonusRight(q, mine) ? `<b class="ok-t">+${q.points}</b>` : '<b>+0</b>') : ''}` : ''}</p>${dist ? `<p class="small muted">${dist}</p>` : ''}`}
+      ${board ? `<div class="task-btns"><button class="btn" data-act="bonus-answer" data-q="${q.id}">${t('bonus_set')}</button><button class="btn danger-ghost" data-act="bonus-del" data-q="${q.id}">${ic('x')}</button></div>` : ''}</section>`; };
+  return `<p class="small muted">${t('bonus_hint')}</p>${qs.length ? qs.map(q1).join('') : `<div class="card empty">${t('bonus_empty')}</div>`}
+    ${board ? `<button class="btn block" data-act="bonus-new">${ic('pen')} ${t('bonus_new')}</button>` : ''}`;
+}
+function bonusNewSheet() {
+  sheet(`<h3>${t('bonus_new')}</h3>
+    <label class="fld"><span>${t('bonus_q')}</span><input id="bq" maxlength="200" placeholder="${t('bonus_q_ph')}"></label>
+    <label class="fld"><span>${t('bonus_choices')}</span><input id="bc" maxlength="300" placeholder="1–3, 4–6, 7–10, 11+"></label>
+    <div class="two"><label class="fld"><span>${t('tip_pts')}</span><input id="bp" type="number" min="1" max="50" value="10"></label>
+    <label class="fld"><span>${t('bonus_closes')}</span><input id="bd" type="date" value="${addDaysIso(14)}"></label></div>
+    ${btns('bok')}`, el => {
+    $('#bok', el).onclick = () => {
+      const q = $('#bq', el).value.trim(), choices = $('#bc', el).value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 12);
+      if (q.length < 3) { toast(t('bonus_need_q')); return; }
+      S.addBonusQuestion({ q, choices, points: Math.max(1, Math.min(50, +$('#bp', el).value || 10)), closes: new Date(($('#bd', el).value || addDaysIso(14)) + 'T23:59:00').toISOString() });
+      closeSheet(); toast(t('tip_saved')); render();
+    };
+  });
+}
+
 // ---------- coach's tasks ----------
 // players: their tasks (open first) with "done" or an amount; coaches and admin: all tasks with progress, and new tasks
 const taskLine = k => [k.target != null ? `${t('task_target')} ${k.target} ${esc(k.unit)}` : '', k.due ? `${t('task_due')} ${fmtDate(k.due)}` : ''].filter(Boolean).join(' · ');
@@ -1046,6 +1119,16 @@ document.addEventListener('click', ev => {
     case 'score': scoreSheet(b.dataset.eid); break;
     case 'rate': rateSheet(b.dataset.eid); break;
     case 'task-new': taskNewSheet(); break;
+    case 'tip-step': { const i = $(`#tp-${b.dataset.k}-${b.dataset.eid}`); const v = i.textContent === '–' ? 0 : +i.textContent; i.textContent = i.textContent === '–' && +b.dataset.d < 0 ? 0 : Math.max(0, Math.min(30, v + +b.dataset.d)); break; }
+    case 'tip-save': { const id = b.dataset.eid, a = $(`#tp-us-${id}`).textContent, c = $(`#tp-them-${id}`).textContent;
+      if (a === '–' || c === '–') { toast(t('tip_need')); break; }
+      if (S.saveTip(id, +a, +c, $(`#tj-${id}`).checked)) toast(t('tip_saved')); else toast(t('tip_closed'));
+      render(); break; }
+    case 'tip-kind': S.setPref('tip-kind', b.dataset.v); render(); break;
+    case 'bonus-save': { const v = $(`#ba-${b.dataset.q}`).value.trim(); if (!v) { toast(t('tip_need')); break; } toast(S.saveBonus(b.dataset.q, v) ? t('tip_saved') : t('tip_closed')); render(); break; }
+    case 'bonus-new': bonusNewSheet(); break;
+    case 'bonus-answer': { const q = S.bonusQuestions().find(x => x.id === b.dataset.q); const v = prompt(t('bonus_set'), q?.answer || ''); if (v !== null) { S.setBonusAnswer(b.dataset.q, v.trim()); render(); } break; }
+    case 'bonus-del': if (b.dataset.sure) { S.deleteBonusQuestion(b.dataset.q); render(); } else { b.dataset.sure = '1'; b.textContent = t('task_sure'); } break;
     case 'task-answer': taskAnswerSheet(b.dataset.tid, S.me()); break;
     case 'task-undo': S.undoTask(b.dataset.tid); render(); break;
     // two taps: the first asks, the second deletes

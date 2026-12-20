@@ -71,6 +71,20 @@ for (const h of ['players', 'members', 'building']) check(await locked(h), 'play
 // the coach's running task: the player enters his kilometres
 check(tl.includes('#/tasks'), 'player has the tasks tile');
 await go('games'); check(await page.locator('.league .row').count() >= 1, 'football-IQ league on the games screen');
+// prediction game: tip the next match (hidden others), see the table, answer a bonus question
+check(tl.includes('#/tips'), 'player has the predictions tile');
+await go('tips'); check(await page.locator('.card.tip:not(.done)').count() >= 1, 'an open match to tip');
+await page.locator('.card.tip:not(.done) [data-act="tip-step"][data-d="1"]').first().click();
+await page.locator('.card.tip:not(.done) [data-act="tip-step"][data-d="1"]').nth(1).click();
+await page.locator('.card.tip:not(.done) [data-act="tip-save"]').first().click(); await page.waitForTimeout(100);
+check((await page.locator('.card.tip:not(.done)').first().innerText()).includes('1:1'), 'my tip is saved');
+check(await page.locator('.card.tip.done .tip-dist').count() >= 1, 'played matches show how everyone tipped');
+await shot('05t-tips');
+await go('tips/table'); check(await page.locator('.league .row').count() >= 3, 'prediction table has rows');
+await go('tips/bonus'); check(await page.locator('[data-act="bonus-new"]').count() === 0, 'player cannot add bonus questions');
+await page.selectOption('.card.bonus select', { index: 1 }); await page.locator('[data-act="bonus-save"]').first().click(); await page.waitForTimeout(100);
+check((await page.locator('.card.bonus').first().innerText()).includes('Ändern'), 'bonus answer saved');
+await shot('05u-bonus');
 await go('tasks'); check(await page.locator('[data-act="task-new"]').count() === 0, 'player cannot create tasks');
 await page.locator('[data-act="task-answer"]').first().click(); await page.fill('#ka', '16'); await page.click('#kaok'); await page.waitForTimeout(100);
 check((await page.locator('.card.task.done').count()) >= 1, 'task done once the target is reached');
@@ -135,6 +149,9 @@ await as('b2');
 tl = await tiles();
 check(tl.includes('#/members') && tl.includes('#/building') && tl.includes('#/players'), 'board tiles: ' + tl);
 await shot('08-board-home');
+// board manages bonus questions
+await go('tips/bonus'); await page.click('[data-act="bonus-new"]'); await page.fill('#bq', 'Wie viele Tore schießt TTSC?'); await page.fill('#bc', '<30, 30–50, >50'); await page.click('#bok'); await page.waitForTimeout(100);
+check((await page.locator('.view').innerText()).includes('Wie viele Tore'), 'board adds a bonus question');
 // board puts in the score right after a match (no full match report needed) and can then make the full-time graphic
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]');
 await page.locator('.ev-match a.ev-main').first().click();

@@ -71,6 +71,46 @@ do $$ begin
   perform cron.schedule('ttsc-iq-week', '0 8 * * 1', 'select public.notify_iq_week()');  -- Monday 09:00 in Buchen (winter)
 exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
 
+-- prediction game: every hour, matches kicking off in 23–24 hours → remind everyone who has not tipped yet
+create or replace function public.notify_tips() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text; secret text; rows jsonb;
+begin
+  select coalesce(jsonb_agg(to_jsonb(e)), '[]'::jsonb) into rows from events e
+  where e.type = 'match' and public.kickoff(e) > now() + interval '23 hours' and public.kickoff(e) <= now() + interval '24 hours';
+  if jsonb_array_length(rows) = 0 then return; end if;
+  select value into url from private.app_secrets where key = 'function_url';
+  select value into secret from private.app_secrets where key = 'hook';
+  if url is null or secret is null then return; end if;
+  perform net.http_post(url := url, body := jsonb_build_object('type', 'tipremind', 'rows', rows),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', secret));
+end $$;
+revoke execute on function public.notify_tips() from public, anon, authenticated;
+-- Monday: last week's best tipper (only weeks with a played match)
+create or replace function public.notify_tip_week() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text; secret text; w record; m date;
+begin
+  m := (now() at time zone 'Europe/Berlin')::date - 7 - (extract(isodow from now() at time zone 'Europe/Berlin')::int - 1);
+  select p.user_id, p.name, sum((case when p.us = e.result_us and p.them = e.result_them then 4
+      when p.us - p.them = e.result_us - e.result_them then 3
+      when sign(p.us - p.them) = sign(e.result_us - e.result_them) then 2 else 0 end) * case when p.joker then 2 else 1 end)::int as points
+    into w from predictions p join events e on e.id = p.event_id
+    where e.result_us is not null and e.date between m and m + 6 group by 1, 2 order by 3 desc limit 1;
+  if w is null or w.points = 0 then return; end if;
+  select value into url from private.app_secrets where key = 'function_url';
+  select value into secret from private.app_secrets where key = 'hook';
+  if url is null or secret is null then return; end if;
+  perform net.http_post(url := url, body := jsonb_build_object('type', 'tipweek', 'rows', jsonb_build_array(jsonb_build_object('name', w.name, 'points', w.points, 'player_id', w.user_id))),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', secret));
+end $$;
+revoke execute on function public.notify_tip_week() from public, anon, authenticated;
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('ttsc-tips', '5 * * * *', 'select public.notify_tips()');
+  perform cron.schedule('ttsc-tip-week', '5 8 * * 1', 'select public.notify_tip_week()');  -- Monday 09:05 in Buchen (winter)
+exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
+
 -- daily reminder for unanswered trainings and matches in the next two days
 create or replace function public.notify_reminders() returns void
 language plpgsql security definer set search_path = public as $$
