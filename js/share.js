@@ -250,9 +250,9 @@ export function list(canvas, o, { format = 'story', photo = null } = {}) {
 
 // ---------- PHOTO: someone's own photo in the club frame (studio and in-app stories) ----------
 // style 'club': red torn band at the bottom with the text, crest on top; 'plain': the photo with a small crest and the text
-export function photoFrame(canvas, { photo = null, caption = '', name = '', style = 'club', seed = 'photo' } = {}, { format = 'story' } = {}) {
+export function photoFrame(canvas, { photo = null, caption = '', name = '', style = 'club', seed = 'photo', zoom = 1, ox = 0, oy = 0 } = {}, { format = 'story' } = {}) {
   const { W, H, ctx, story } = setup(canvas, format), R = rng(seed);
-  if (photo) cover(ctx, photo, 0, 0, W, H);
+  if (photo) { const r = Math.max(W / photo.width, H / photo.height) * zoom, iw = photo.width * r, ih = photo.height * r; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.drawImage(photo, (W - iw) / 2 + ox * W, (H - ih) / 2 + oy * H, iw, ih); }
   else { background(ctx, W, H, null, R); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.textAlign = 'center'; ctx.font = `600 ${story ? 64 : 54}px ${COND}`; ctx.fillText('📷', W / 2, H * 0.45); }
   const cap = (caption || '').trim();
   if (style === 'club') {
@@ -283,6 +283,56 @@ function wrap(ctx, text, maxW, size, n, weight = 700) {
     if (lines.length <= n && lines.every(l => ctx.measureText(l).width <= maxW)) return lines;
   }
   return [text.slice(0, 60)];
+}
+// ---------- photo edits: filters, brightness, contrast (done once on a copy, max 1600 px) ----------
+export const FILTERS = ['none', 'club', 'bw', 'warm', 'cool', 'vivid', 'fade'];
+export function filtered(img, { filter = 'none', bright = 0, contrast = 0 } = {}) {
+  const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+  if (filter === 'none' && !bright && !contrast) return c;
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data, f = (259 * (contrast * 2.55 + 255)) / (255 * (259 - contrast * 2.55)), b = bright * 2.2;
+  const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
+  for (let i = 0; i < p.length; i += 4) {
+    let r = p[i], g = p[i + 1], bl = p[i + 2];
+    const v = 0.3 * r + 0.59 * g + 0.11 * bl;
+    if (filter === 'bw') { r = g = bl = v; }
+    else if (filter === 'club') { r = v * 0.85 + 55; g = v * 0.62; bl = v * 0.66; }
+    else if (filter === 'warm') { r = r * 1.08 + 12; g = g * 1.02 + 4; bl = bl * 0.86; }
+    else if (filter === 'cool') { r = r * 0.9; g = g * 1.0 + 4; bl = bl * 1.1 + 14; }
+    else if (filter === 'vivid') { r = v + (r - v) * 1.45; g = v + (g - v) * 1.45; bl = v + (bl - v) * 1.45; }
+    else if (filter === 'fade') { r = r * 0.82 + 38; g = g * 0.82 + 36; bl = bl * 0.82 + 40; }
+    p[i] = cl(f * (r - 128) + 128 + b); p[i + 1] = cl(f * (g - 128) + 128 + b); p[i + 2] = cl(f * (bl - 128) + 128 + b);
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+// ---------- layers on top: texts, emoji, crest, labels; x/y are 0..1 of the canvas, s is the size ----------
+// returns the box of each layer, so the editor can pick and drag them; sel draws a dashed frame around one
+export function drawLayers(canvas, layers, sel = -1) {
+  const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height, boxes = [];
+  layers.forEach((l, i) => {
+    const cx = l.x * W, cy = l.y * H; let w = 0, h = 0;
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (l.t === 'text') {
+      ctx.font = `700 ${Math.round(84 * l.s)}px ${COND}`; const lines = String(l.v).split('\n'); const lh = 90 * l.s;
+      w = Math.max(...lines.map(x => ctx.measureText(x).width)) + 30; h = lh * lines.length + 10;
+      if (l.bg) { ctx.fillStyle = l.bg; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 18 * l.s); ctx.fill(); }
+      else { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 14; }
+      ctx.fillStyle = l.color || '#fff'; lines.forEach((x, j) => ctx.fillText(x, cx, cy - (lines.length - 1) * lh / 2 + j * lh + 4));
+    } else if (l.t === 'emoji') {
+      const z = Math.round(150 * l.s); ctx.font = `${z}px sans-serif`; ctx.fillText(l.v, cx, cy); w = h = z * 1.1;
+    } else if (l.t === 'crest' && logo) {
+      h = 300 * l.s; w = h * logo.width / logo.height; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 18; ctx.drawImage(logo, cx - w / 2, cy - h / 2, w, h);
+    } else if (l.t === 'pill') {
+      ctx.font = `700 ${Math.round(72 * l.s)}px ${COND}`; w = ctx.measureText(l.v).width + 70 * l.s; h = 104 * l.s;
+      ctx.fillStyle = RED; ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.fill();
+      ctx.lineWidth = 5 * l.s; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(l.v, cx, cy + 4 * l.s);
+    }
+    ctx.restore();
+    boxes.push({ x: cx - w / 2, y: cy - h / 2, w, h });
+    if (i === sel) { ctx.save(); ctx.setLineDash([16, 12]); ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.strokeRect(cx - w / 2 - 12, cy - h / 2 - 12, w + 24, h + 24); ctx.restore(); }
+  });
+  return boxes;
 }
 export const toJpeg = canvas => new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
 

@@ -456,3 +456,18 @@ body.playing .toast { z-index: 50; }
 .st-btn { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 22px; padding: 10px 14px; font-weight: 700; display: inline-flex; gap: 6px; align-items: center; }
 .st-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
 .story-edit .gfx-wrap canvas { max-height: 52vh; }
+/* story editor */
+.se-stage { position: relative; display: flex; justify-content: center; margin: 0 0 8px; }
+.se-stage canvas { max-width: 100%; max-height: 56vh; border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.25); background: #111; touch-action: none; }
+.se-pick { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: #fff; cursor: pointer; }
+.se-pick span { width: 84px; height: 84px; border-radius: 50%; background: var(--red); display: grid; place-items: center; box-shadow: 0 0 0 6px rgba(255,255,255,.25); }
+.se-pick span svg { width: 40px; height: 40px; fill: none; stroke: #fff; stroke-width: 1.8; } .se-pick b { font-size: 17px; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+.se-pick[hidden] { display: none; }
+.se-tabs { margin: 6px 0 8px; } .se-panel { display: grid; gap: 10px; margin-bottom: 10px; } .se-panel[hidden] { display: none; }
+#se-sel:not(:empty) { background: var(--card); border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); }
+.se-panel input[type=range] { width: 100%; accent-color: var(--red); }
+.se-row { display: flex; gap: 8px; align-items: center; } .se-row input { flex: 1; min-width: 0; }
+.se-emo { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; } .se-emo button { font-size: 26px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 0; }
+.se-sw { display: flex; gap: 10px; } .se-sw button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); } .se-sw button.on { outline: 3px solid var(--red); outline-offset: 2px; }
+.se-filters { flex-wrap: wrap; }
+.center { text-align: center; }

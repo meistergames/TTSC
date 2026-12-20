@@ -560,31 +560,112 @@ function viewersSheet(id) {
   sheet(`<h3>👁 ${v.length} · ${t('story_viewers')}</h3><section class="card list">${v.length ? v.map(x => `<div class="row"><span class="grow">${esc(x.name)}</span><span>${rs.find(r => r.uid === x.uid)?.emoji || ''}</span></div>`).join('') : `<div class="row muted">${t('story_noviews')}</div>`}</section>
     <div class="sheet-btns"><button class="btn" data-act="close-sheet">${t('close')}</button></div>`);
 }
-// new story: own photo in the club frame (or plain), a short text, posted for 24 hours
-const stNew = { photo: null, style: 'club', caption: '' };
+// new story editor: photo (tap the middle or the button), zoom and drag, filters, texts and stickers you drag
+// with a finger (two fingers resize), club frame or plain; posted for 24 hours
+const stNew = { src: null, photo: null, style: 'club', caption: '', zoom: 1, ox: 0, oy: 0, filter: 'none', bright: 0, contrast: 0, layers: [], sel: -1, tab: 'photo' };
+const STICKERS = ['⚽', '🔥', '👏', '💪', '🏆', '🙌', '❤️', '😂', '🎉', '⭐', '🥅', '🇹🇷', '🇩🇪'];
+const SWATCH = ['#ffffff', '#000000', '#C8102E', '#f2c14e', '#1f8a4c', '#2f6fd6'];
 function viewStoryNew(_, u) {
   setTimeout(() => storyEditor(u));
   return `<div class="story-edit" data-keep>
-    <label class="btn primary block"><input type="file" accept="image/*" id="sp" hidden>${ic('img')} ${t('story_pick')}</label>
-    <div class="seg" id="ss">${['club', 'plain'].map(v => `<button class="${stNew.style === v ? 'on' : ''}" data-v="${v}">${t('story_style_' + v)}</button>`).join('')}</div>
-    <label class="fld"><input id="scap" maxlength="120" placeholder="${t('story_cap_ph')}" value="${esc(stNew.caption)}"></label>
-    <div class="gfx-wrap"><canvas id="sc"></canvas></div>
-    <button class="btn primary block" id="spost" ${stNew.photo ? '' : 'disabled'}>${ic('share')} ${t('story_post')}</button>
+    <div class="se-stage"><canvas id="sc"></canvas>
+      <label class="se-pick" id="se-pick" ${stNew.src ? 'hidden' : ''}><input type="file" accept="image/*" id="sp" hidden><span>${ic('img')}</span><b>${t('story_pick')}</b></label></div>
+    <p class="small muted center" id="se-hint" ${stNew.src ? '' : 'hidden'}>${t('se_hint')}</p>
+    <div class="seg se-tabs" id="se-tabs">${['photo', 'filter', 'text', 'sticker'].map(k => `<button data-v="${k}" class="${stNew.tab === k ? 'on' : ''}">${t('se_' + k)}</button>`).join('')}</div>
+    <div id="se-panel" class="se-panel"></div>
+    <div id="se-sel" class="se-panel"></div>
+    <button class="btn primary block" id="spost" ${stNew.src ? '' : 'disabled'}>${ic('share')} ${t('story_post')}</button>
     <p class="small muted">${t('story_rules')}</p></div>`;
 }
 async function storyEditor(u) {
   const cv = $('#sc'); if (!cv) return;
   const G = await import('./share.js'); await G.ready();
-  const draw = () => G.photoFrame(cv, { photo: stNew.photo, caption: stNew.caption, name: u.name, style: stNew.style, seed: 'st' + u.id });
-  draw();
-  $('#sp').onchange = ev => { const f = ev.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => { stNew.photo = i; $('#spost').disabled = false; draw(); }; i.src = URL.createObjectURL(f); };
-  $('#ss').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; stNew.style = b.dataset.v; $('#ss').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
-  $('#scap').oninput = ev => { stNew.caption = ev.target.value; draw(); };
+  let boxes = [];
+  const draw = (sel = stNew.sel) => { G.photoFrame(cv, { photo: stNew.photo, caption: stNew.caption, name: u.name, style: stNew.style, seed: 'st' + u.id, zoom: stNew.zoom, ox: stNew.ox, oy: stNew.oy }); boxes = G.drawLayers(cv, stNew.layers, sel); };
+  let ft = null;
+  const refilter = () => { clearTimeout(ft); ft = setTimeout(() => { if (stNew.src) { stNew.photo = G.filtered(stNew.src, stNew); draw(); } }, 80); };
+  const lastMatch = S.pastEvents().find(e => e.type === 'match' && e.result);
+  const range = (id, min, max, step, val) => `<input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;
+  const panel = () => {
+    const P = $('#se-panel'); if (!P) return;
+    if (stNew.tab === 'photo') P.innerHTML = `
+      <label class="btn sm"><input type="file" accept="image/*" id="sp2" hidden>${ic('img')} ${t('se_change')}</label>
+      <div class="seg" id="se-style">${['club', 'plain'].map(v => `<button data-v="${v}" class="${stNew.style === v ? 'on' : ''}">${t('story_style_' + v)}</button>`).join('')}</div>
+      <label class="fld"><span>${t('se_caption')}</span><input id="scap" maxlength="120" placeholder="${t('story_cap_ph')}" value="${esc(stNew.caption)}"></label>
+      <label class="fld"><span>${t('se_zoom')}</span>${range('se-zoom', 1, 3, 0.01, stNew.zoom)}</label>`;
+    if (stNew.tab === 'filter') P.innerHTML = `
+      <div class="chips se-filters">${G.FILTERS.map(f => `<button class="chip ${stNew.filter === f ? 'on' : ''}" data-f="${f}">${t('filt_' + f)}</button>`).join('')}</div>
+      <label class="fld"><span>${t('se_bright')}</span>${range('se-bright', -50, 50, 1, stNew.bright)}</label>
+      <label class="fld"><span>${t('se_contrast')}</span>${range('se-contrast', -50, 50, 1, stNew.contrast)}</label>`;
+    if (stNew.tab === 'text') P.innerHTML = `
+      <div class="se-row"><input id="se-txt" maxlength="60" placeholder="${t('se_text_ph')}"><button class="btn primary sm" id="se-add">${t('se_add')}</button></div>
+      <label class="chip"><input type="checkbox" id="se-bg"> ${t('se_bg')}</label>`;
+    if (stNew.tab === 'sticker') P.innerHTML = `
+      <div class="se-emo">${STICKERS.map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>
+      <div class="chips">${[['crest', t('se_crest')], ['pill:MATCHDAY', 'MATCHDAY'], ['pill:SIEG!', 'SIEG!'], ['pill:TTSC BUCHEN', 'TTSC BUCHEN'],
+        ...(lastMatch ? [['pill:' + (lastMatch.home ? `TTSC ${lastMatch.result.us}:${lastMatch.result.them} ${lastMatch.opponent}` : `${lastMatch.opponent} ${lastMatch.result.them}:${lastMatch.result.us} TTSC`), t('se_score')]] : [])]
+        .map(([k, l]) => `<button class="chip" data-k="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+    bind();
+  };
+  // controls of the picked layer: size, colour, remove
+  const selPanel = () => {
+    const P = $('#se-sel'); if (!P) return; const l = stNew.layers[stNew.sel];
+    P.hidden = !l; if (!l) { P.innerHTML = ''; return; }
+    P.innerHTML = `<div class="se-row"><b class="grow">${t('se_size')}</b><button class="btn sm danger-ghost" id="se-del">${ic('x')} ${t('se_del')}</button></div>
+      ${range('se-size', 0.3, 3, 0.01, l.s)}
+      ${l.t === 'text' ? `<div class="se-sw">${SWATCH.map(c => `<button style="background:${c}" data-c="${c}" class="${l.color === c ? 'on' : ''}"></button>`).join('')}</div>` : ''}`;
+    $('#se-size').oninput = ev => { l.s = +ev.target.value; draw(); };
+    $('#se-del').onclick = () => { stNew.layers.splice(stNew.sel, 1); stNew.sel = -1; selPanel(); draw(); };
+    P.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { l.color = b.dataset.c; selPanel(); draw(); }; });
+  };
+  const addLayer = l => { stNew.layers.push({ x: 0.5, y: 0.3 + 0.07 * (stNew.layers.length % 6), s: 1, ...l }); stNew.sel = stNew.layers.length - 1; selPanel(); draw(); };
+  const pick = f => { if (!f) return; const i = new Image(); i.onload = () => { stNew.src = i; stNew.zoom = 1; stNew.ox = stNew.oy = 0; stNew.photo = G.filtered(i, stNew);
+    $('#se-pick').hidden = true; $('#se-hint').hidden = false; $('#spost').disabled = false; draw(); }; i.src = URL.createObjectURL(f); };
+  function bind() {
+    const on = (sel, ev, fn) => { const e = $(sel); if (e) e[ev] = fn; };
+    on('#sp2', 'onchange', ev => pick(ev.target.files[0]));
+    on('#se-style', 'onclick', ev => { const b = ev.target.closest('button'); if (b) { stNew.style = b.dataset.v; panel(); draw(); } });
+    on('#scap', 'oninput', ev => { stNew.caption = ev.target.value; draw(); });
+    on('#se-zoom', 'oninput', ev => { stNew.zoom = +ev.target.value; draw(); });
+    on('#se-bright', 'oninput', ev => { stNew.bright = +ev.target.value; refilter(); });
+    on('#se-contrast', 'oninput', ev => { stNew.contrast = +ev.target.value; refilter(); });
+    document.querySelectorAll('.se-filters [data-f]').forEach(b => { b.onclick = () => { stNew.filter = b.dataset.f; panel(); refilter(); }; });
+    on('#se-add', 'onclick', () => { const v = $('#se-txt').value.trim(); if (!v) return; addLayer({ t: 'text', v, color: '#ffffff', bg: $('#se-bg').checked ? 'rgba(200,16,46,.92)' : null }); $('#se-txt').value = ''; });
+    document.querySelectorAll('.se-emo [data-e]').forEach(b => { b.onclick = () => addLayer({ t: 'emoji', v: b.dataset.e }); });
+    document.querySelectorAll('#se-panel [data-k]').forEach(b => { b.onclick = () => { const k = b.dataset.k; addLayer(k === 'crest' ? { t: 'crest' } : { t: 'pill', v: k.slice(5) }); }; });
+  }
+  $('#sp').onchange = ev => pick(ev.target.files[0]);
+  $('#se-tabs').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; stNew.tab = b.dataset.v; $('#se-tabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); panel(); };
+  // finger: drag a layer (or the photo when no layer is hit); two fingers resize the layer (or zoom the photo)
+  const pts = new Map(); let drag = null;
+  const pos = ev => { const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) / r.width * cv.width, y: (ev.clientY - r.top) / r.height * cv.height }; };
+  cv.style.touchAction = 'none';
+  cv.onpointerdown = ev => {
+    if (!stNew.src) { $('#sp').click(); return; }
+    cv.setPointerCapture(ev.pointerId); const p = pos(ev); pts.set(ev.pointerId, p);
+    if (pts.size === 2) { const [a, b] = [...pts.values()], l = stNew.layers[stNew.sel]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), base: l ? l.s : stNew.zoom }; return; }
+    let hit = -1; for (let i = boxes.length - 1; i >= 0; i--) { const b = boxes[i]; if (p.x >= b.x - 20 && p.x <= b.x + b.w + 20 && p.y >= b.y - 20 && p.y <= b.y + b.h + 20) { hit = i; break; } }
+    if (hit !== stNew.sel) { stNew.sel = hit; selPanel(); }
+    drag = hit >= 0 ? { layer: hit, dx: p.x / cv.width - stNew.layers[hit].x, dy: p.y / cv.height - stNew.layers[hit].y } : { photo: true, sx: p.x, sy: p.y, ox: stNew.ox, oy: stNew.oy };
+    draw();
+  };
+  cv.onpointermove = ev => {
+    if (!pts.has(ev.pointerId) || !drag) return; const p = pos(ev); pts.set(ev.pointerId, p);
+    if (drag.pinch && pts.size === 2) { const [a, b] = [...pts.values()], k = Math.hypot(a.x - b.x, a.y - b.y) / drag.pinch, l = stNew.layers[stNew.sel];
+      if (l) l.s = Math.max(0.3, Math.min(3, drag.base * k)); else stNew.zoom = Math.max(1, Math.min(3, drag.base * k)); draw(); return; }
+    if (drag.layer != null) { const l = stNew.layers[drag.layer]; l.x = Math.max(0, Math.min(1, p.x / cv.width - drag.dx)); l.y = Math.max(0, Math.min(1, p.y / cv.height - drag.dy)); }
+    else if (drag.photo) { stNew.ox = drag.ox + (p.x - drag.sx) / cv.width; stNew.oy = drag.oy + (p.y - drag.sy) / cv.height; }
+    draw();
+  };
+  cv.onpointerup = cv.onpointercancel = ev => { pts.delete(ev.pointerId); if (!pts.size) { drag = null; const z = $('#se-zoom'); if (z) z.value = stNew.zoom; const sz = $('#se-size'); if (sz && stNew.layers[stNew.sel]) sz.value = stNew.layers[stNew.sel].s; } };
   $('#spost').onclick = async () => {
     const b = $('#spost'); b.disabled = true; b.textContent = '…';
-    try { await S.postStory(await G.toJpeg(cv), stNew.caption.trim()); Object.assign(stNew, { photo: null, caption: '' }); toast(t('story_posted')); location.hash = '#/'; }
-    catch (e) { b.disabled = false; b.textContent = t('story_post'); toast(t('story_fail')); }
+    draw(-1);
+    try { await S.postStory(await G.toJpeg(cv), [stNew.caption, ...stNew.layers.filter(l => l.t === 'text').map(l => l.v)].join(' ').trim().slice(0, 200));
+      Object.assign(stNew, { src: null, photo: null, caption: '', zoom: 1, ox: 0, oy: 0, filter: 'none', bright: 0, contrast: 0, layers: [], sel: -1, tab: 'photo' }); toast(t('story_posted')); location.hash = '#/'; }
+    catch (e) { draw(); b.disabled = false; b.innerHTML = `${ic('share')} ${t('story_post')}`; toast(t('story_fail')); }
   };
+  panel(); selPanel(); draw();
 }
 
 // ---------- coach's tasks ----------

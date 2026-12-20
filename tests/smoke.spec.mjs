@@ -102,8 +102,16 @@ const firstStory = await page.locator('.story-view').getAttribute('data-id');
 await page.click('.st-tap.r'); await page.waitForTimeout(300); check(await page.locator('.story-view').getAttribute('data-id') !== firstStory, 'tap right goes to the next story');
 await page.click('[data-act="story-close"]'); await page.waitForTimeout(150);
 check(await page.locator('.st-row .st-c.new').count() === 1, 'seen stories lose the ring');
-await go('story-new'); await page.setInputFiles('#sp', join(root, 'assets/logo.png')); await page.fill('#scap', 'Sieg heute!');
-await page.waitForFunction(() => !document.querySelector('#spost').disabled); await shot('05t-story-new');
+await go('story-new'); check(await page.locator('#se-pick:not([hidden])').count() === 1, 'big photo button in the middle');
+await page.setInputFiles('#sp', join(root, 'assets/logo.png')); await page.waitForFunction(() => !document.querySelector('#spost').disabled);
+await page.fill('#scap', 'Sieg heute!');
+await page.click('#se-tabs [data-v="filter"]'); await page.click('.se-filters [data-f="club"]');
+await page.click('#se-tabs [data-v="text"]'); await page.fill('#se-txt', 'Derbysieger'); await page.click('#se-add');
+check(await page.locator('#se-size').count() === 1, 'new text is picked with size and colour');
+{ const b = await page.locator('#sc').boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.42); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.2, { steps: 5 }); await page.mouse.up(); }
+check(await page.evaluate(() => 1) === 1, 'drag');
+await page.click('#se-tabs [data-v="sticker"]'); await page.click('.se-emo [data-e="🔥"]'); await page.locator('#se-panel [data-k]').first().click();
+await page.waitForTimeout(200); await shot('05t-story-new');
 await page.click('#spost'); await page.waitForTimeout(400);
 check((await page.locator('.st-row').innerText()).includes('Deine'), 'my story on home');
 await page.locator('.st-row .st-c').nth(1).click(); await page.waitForSelector('.story-view');
