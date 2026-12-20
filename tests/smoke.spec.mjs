@@ -103,6 +103,9 @@ await page.click('.st-tap.r'); await page.waitForTimeout(300); check(await page.
 await page.click('[data-act="story-close"]'); await page.waitForTimeout(150);
 check(await page.locator('.st-row .st-c.new').count() === 1, 'seen stories lose the ring');
 await go('story-new'); check(await page.locator('#se-pick:not([hidden])').count() === 1, 'big photo button in the middle');
+await page.waitForTimeout(200); await shot('05t-story-empty');
+check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'story editor is not wider than the screen');
+{ const c = await page.locator('#sc').boundingBox(), l = await page.locator('#se-pick').boundingBox(); check(Math.abs(c.x - l.x) < 2 && Math.abs(c.width - l.width) < 2, 'photo button sits on the picture'); }
 await page.setInputFiles('#sp', join(root, 'assets/logo.png')); await page.waitForFunction(() => !document.querySelector('#spost').disabled);
 await page.fill('#scap', 'Sieg heute!');
 await page.click('#se-tabs [data-v="filter"]'); await page.click('.se-filters [data-f="club"]');
@@ -112,7 +115,11 @@ check(await page.locator('#se-size').count() === 1, 'new text is picked with siz
 check(await page.evaluate(() => 1) === 1, 'drag');
 await page.click('#se-tabs [data-v="sticker"]'); await page.click('.se-emo [data-e="🔥"]'); await page.locator('#se-panel [data-k]').first().click();
 await page.waitForTimeout(200); await shot('05t-story-new');
+await page.setViewportSize({ width: 390, height: 640 }); await page.evaluate(() => window.scrollTo(0, 0)); check(await page.waitForSelector('.jump-share.show', { timeout: 2000 }).then(() => true, () => false), 'share hint shows while the button is below');
+await shot('05t-story-hint');
 await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(150);
+await page.waitForTimeout(300); check(await page.locator('.jump-share.show').count() === 0, 'share hint hides at the bottom');
+await page.setViewportSize({ width: 390, height: 844 });
 { const b = await page.locator('#sc').boundingBox(); check(b && b.y >= 40 && b.y < 200, 'picture stays on screen while scrolling the controls'); }
 await shot('05u-story-scrolled');
 await page.click('#spost'); await page.waitForTimeout(400);

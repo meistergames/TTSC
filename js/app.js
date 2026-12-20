@@ -487,7 +487,16 @@ function viewGfx(kind, u) {
       <label class="fld"><input id="gcap" maxlength="120" placeholder="${t('story_cap_ph')}" value="${esc(gfx.caption || '')}"></label>` : ''}
     <p class="small muted">${t('gfx_hint')}</p>
     <button class="btn block" data-act="gfx-story">${ic('img')} ${t('story_from_gfx')}</button>
-    <div class="sheet-btns"><button class="btn" data-act="gfx-save">${ic('down')} ${t('gfx_save')}</button><button class="btn primary" data-act="gfx-share">${ic('share')} ${t('gfx_share')}</button></div>`;
+    <div class="sheet-btns" id="gfx-btns"><button class="btn" data-act="gfx-save">${ic('down')} ${t('gfx_save')}</button><button class="btn primary" data-act="gfx-share">${ic('share')} ${t('gfx_share')}</button></div>${jumpShare('gfx-btns')}`;
+}
+// small floating hint at the bottom while the share button is below the screen; tap scrolls down to it
+function jumpShare(target) {
+  setTimeout(() => {
+    const el = document.getElementById(target), j = $('#jump-share'); if (!el || !j) return;
+    const io = new IntersectionObserver(([e]) => j.classList.toggle('show', !e.isIntersecting && e.boundingClientRect.top > 0));
+    io.observe(el); j.onclick = () => el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  return `<button class="jump-share" id="jump-share" type="button">${t('jump_share')} <span>↓</span></button>`;
 }
 async function drawGfx(g, u) {
   const cv = $('#gc'); if (!cv) return;
@@ -568,14 +577,14 @@ const SWATCH = ['#ffffff', '#000000', '#C8102E', '#f2c14e', '#1f8a4c', '#2f6fd6'
 function viewStoryNew(_, u) {
   setTimeout(() => storyEditor(u));
   return `<div class="story-edit" data-keep>
-    <div class="se-stage"><canvas id="sc"></canvas>
-      <label class="se-pick" id="se-pick" ${stNew.src ? 'hidden' : ''}><input type="file" accept="image/*" id="sp" hidden><span>${ic('img')}</span><b>${t('story_pick')}</b></label></div>
+    <div class="se-stage"><div class="se-cv"><canvas id="sc"></canvas>
+      <label class="se-pick" id="se-pick" ${stNew.src ? 'hidden' : ''}><input type="file" accept="image/*" id="sp" hidden><span>${ic('img')}</span><b>${t('story_pick')}</b></label></div></div>
     <p class="small muted center" id="se-hint" ${stNew.src ? '' : 'hidden'}>${t('se_hint')}</p>
     <div class="seg se-tabs" id="se-tabs">${['photo', 'filter', 'text', 'sticker'].map(k => `<button data-v="${k}" class="${stNew.tab === k ? 'on' : ''}">${t('se_' + k)}</button>`).join('')}</div>
     <div id="se-panel" class="se-panel"></div>
     <div id="se-sel" class="se-panel"></div>
     <button class="btn primary block" id="spost" ${stNew.src ? '' : 'disabled'}>${ic('share')} ${t('story_post')}</button>
-    <p class="small muted">${t('story_rules')}</p></div>`;
+    <p class="small muted">${t('story_rules')}</p>${jumpShare('spost')}</div>`;
 }
 async function storyEditor(u) {
   const cv = $('#sc'); if (!cv) return;
