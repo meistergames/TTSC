@@ -471,3 +471,8 @@ body.playing .toast { z-index: 50; }
 .se-sw { display: flex; gap: 10px; } .se-sw button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); } .se-sw button.on { outline: 3px solid var(--red); outline-offset: 2px; }
 .se-filters { flex-wrap: wrap; }
 .center { text-align: center; }
+/* editors: the picture stays in view while the controls below scroll */
+.se-stage, .view .gfx-wrap { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 54px); z-index: 4; background: var(--bg); padding: 6px 0 8px; margin-top: -6px; }
+.sheet .gfx-wrap { position: sticky; top: 0; z-index: 4; background: var(--card); padding: 6px 0 8px; }
+.se-stage canvas { max-height: 40vh; }
+.view .gfx-wrap canvas, .sheet .gfx-wrap canvas { max-height: 38vh; }

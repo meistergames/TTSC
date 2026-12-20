@@ -112,6 +112,9 @@ check(await page.locator('#se-size').count() === 1, 'new text is picked with siz
 check(await page.evaluate(() => 1) === 1, 'drag');
 await page.click('#se-tabs [data-v="sticker"]'); await page.click('.se-emo [data-e="🔥"]'); await page.locator('#se-panel [data-k]').first().click();
 await page.waitForTimeout(200); await shot('05t-story-new');
+await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(150);
+{ const b = await page.locator('#sc').boundingBox(); check(b && b.y >= 40 && b.y < 200, 'picture stays on screen while scrolling the controls'); }
+await shot('05u-story-scrolled');
 await page.click('#spost'); await page.waitForTimeout(400);
 check((await page.locator('.st-row').innerText()).includes('Deine'), 'my story on home');
 await page.locator('.st-row .st-c').nth(1).click(); await page.waitForSelector('.story-view');
