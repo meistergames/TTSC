@@ -133,7 +133,7 @@ function badges(u) {
 }
 
 // ---------- router ----------
-const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx };
+const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx, story: viewStory, 'story-new': viewStoryNew };
 const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips', share: 'share', gfx: 'share' };
 // The back arrow goes one level up, not to the previous screen: a match → calendar,
 // a player → player tracking (staff) or player stats, any module (and its tabs) → home.
@@ -141,6 +141,7 @@ function parentOf({ r }, u) {
   if (r === 'ev') return 'cal';
   if (r === 'task') return 'tasks';
   if (r === 'gfx') return 'share';
+  if (r === 'story' || r === 'story-new') return '';
   if (r === 'p') return S.can(u, 'players') ? 'players' : 'stats/players';
   return '';
 }
@@ -164,12 +165,13 @@ export function render() {
   }
   const { r, id } = parse();
   const route = r + '/' + (id || '');
+  if (route === lastRoute && $('[data-keep]')) return;
   const draft = $('.composer #cm')?.value || '', focused = document.activeElement?.id === 'cm';
   const sy = window.scrollY, chatList = $('.chat-list'), atBottom = !chatList || window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
   const mod = MOD_OF[r];
   const view = routes[r] || viewHome;
   const body = mod && !S.can(u, mod) ? `<div class="card empty locked">${ic('lock')} ${t('no_access')}</div>` : view(id, u);
-  const title = r === '' ? t('appName') : r === 'me' ? t('mod_me') : t('mod_' + mod);
+  const title = r === '' ? t('appName') : r === 'me' ? t('mod_me') : r === 'story-new' || r === 'story' ? t('story_new') : t('mod_' + mod);
   app.className = r === 'msg' && id !== 'notes' && S.can(u, 'msg') ? 'chat-mode' : '';
   app.innerHTML = `
     <header class="top">
@@ -245,7 +247,7 @@ function viewHome(_, u) {
   S.awardBadges();
   const fresh = S.badgesOf(u.id).filter(b => Date.now() - new Date(b.at).getTime() < 3 * 864e5 && !(S.pref('badge-seen') || '').split(',').includes(b.key));
   const next = S.upcoming()[0], b = badges(u);
-  let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${S.liveMatches().map(liveCard).join('')}${next ? eventCard(next, u, true, true) : ''}</section>`;
+  let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${storyRow(u)}${S.liveMatches().map(liveCard).join('')}${next ? eventCard(next, u, true, true) : ''}</section>`;
   // modules first, as one block of four per row; staff modules have a grey icon
   const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
   if (fresh.length) html += `<a class="card notice badge-new" href="#/me"><span class="notice-ic medal">${badgeIc(S.BADGES.find(x => x.k === fresh[fresh.length - 1].key)?.ic || 'medal')}</span><span class="grow"><b>${t('badge_new')}</b><small>${fresh.map(b => t('bd_' + b.key)).join(' · ')}</small></span><span class="chev">›</span></a>`;
@@ -427,6 +429,9 @@ const GFX_T = [
     draw: (G, cv, id, o) => { const a = S.seasonAwards().find(x => x.k === id), w = a.top.filter(x => x.win), v = w[0].val;
       const val = a.unit === 'min' ? `${v}'` : a.unit === 'x' ? `${v}×` : String(v), lbl = { goals: 'Tore', assists: 'Vorlagen', trainings: 'Trainings', pts: 'Punkte', min: 'Minuten', x: 'Spieler des Spiels' }[a.unit];
       G.poster(cv, { seed: 'aw' + id, kicker: DE('aw_' + id).toUpperCase(), sub: `SAISON-AWARD ${seasonLbl()}`, icon: a.ic === 'tips' ? ICONS.tips : IC[a.ic], title: w.map(x => x.name).join(' & '), value: val, valueLabel: lbl, line: DE('aw_' + id + '_d') }, o); } },
+  { k: 'photo', ic: 'img',
+    items: () => [{ id: 'photo', label: t('gfx_t_photo') }],
+    draw: (G, cv, id, o, u) => G.photoFrame(cv, { photo: o.photo, caption: gfx.caption || '', name: u.name, style: gfx.pstyle || 'club', seed: 'ph' + u.id }, o) },
   { k: 'badge', ic: 'medal',
     items: u => S.badgesOf(u.id).map(b => ({ id: b.key, label: t('bd_' + b.key) })),
     draw: (G, cv, id, o, u) => { const b = S.BADGES.find(x => x.k === id);
@@ -478,7 +483,10 @@ function viewGfx(kind, u) {
     <div class="gfx-wrap"><canvas id="gc"></canvas></div>
     <label class="btn block"><input type="file" accept="image/*" id="gp" hidden>${ic('img')} ${t('gfx_photo')}</label>
     ${gfx.photo ? `<button class="btn danger-ghost block" data-act="gfx-nophoto">${ic('x')} ${t('gfx_nophoto')}</button>` : ''}
+    ${g.k === 'photo' ? `<div class="seg">${['club', 'plain'].map(v => `<button class="${(gfx.pstyle || 'club') === v ? 'on' : ''}" data-act="gfx-pstyle" data-v="${v}">${t('story_style_' + v)}</button>`).join('')}</div>
+      <label class="fld"><input id="gcap" maxlength="120" placeholder="${t('story_cap_ph')}" value="${esc(gfx.caption || '')}"></label>` : ''}
     <p class="small muted">${t('gfx_hint')}</p>
+    <button class="btn block" data-act="gfx-story">${ic('img')} ${t('story_from_gfx')}</button>
     <div class="sheet-btns"><button class="btn" data-act="gfx-save">${ic('down')} ${t('gfx_save')}</button><button class="btn primary" data-act="gfx-share">${ic('share')} ${t('gfx_share')}</button></div>`;
 }
 async function drawGfx(g, u) {
@@ -490,8 +498,93 @@ async function drawGfx(g, u) {
     if (url) oppLogos[gfx.item] = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = url; });
   }
   g.draw(G, cv, gfx.item, { format: gfx.format, photo: gfx.photo }, gfxSubject(g, u));
+  const cap = $('#gcap'); if (cap) cap.oninput = () => { gfx.caption = cap.value; g.draw(G, cv, gfx.item, { format: gfx.format, photo: gfx.photo }, gfxSubject(g, u)); };
   const p = $('#gp'); if (p) p.onchange = ev => { const f = ev.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => { gfx.photo = i; render(); }; i.src = URL.createObjectURL(f); };
   gfx.name = `ttsc-${g.k}-${gfx.item}-${gfx.format}.png`.replace(/[^a-z0-9.-]/gi, '-');
+}
+
+// ---------- stories: club only, 24 hours ----------
+const firstName = n => esc((n || '').split(' ')[0]);
+function storyRow(u) {
+  const gs = S.storyGroups(), circle = g => { const p = S.user(g.uid) || { name: g.name, role: 'member' }, open = g.list.find(s => !S.storySeen(s.id)) || g.list[0];
+    return `<a class="st-c ${g.unseen ? 'new' : ''}" href="#/story/${open.id}"><span class="st-av">${avatar(p)}</span><small>${g.uid === u.id ? t('story_mine') : firstName(g.name)}</small></a>`; };
+  return `<div class="st-row"><a class="st-c add" href="#/story-new"><span class="st-av">${avatar(u)}<i>+</i></span><small>${t('story_add')}</small></a>${gs.map(circle).join('')}</div>`;
+}
+const ago = iso => { const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 60 ? t('story_min', { n: m }) : t('story_h', { n: Math.round(m / 60) }); };
+// the order of people is kept while watching (seen ones would otherwise move to the back)
+let stTimer = null, stStart = 0, stOrder = [];
+const STORY_MS = 6000;
+function viewStory(id, u) {
+  const s = S.story(id); if (!s) { setTimeout(() => { location.hash = '#/'; }); return ''; }
+  const g = S.storyGroups().find(x => x.uid === s.uid), list = g ? g.list : [s], i = list.findIndex(x => x.id === id), own = s.uid === u.id;
+  const reacts = S.storyReactions(id), sum = S.STORY_EMOJI.map(e => [e, reacts.filter(r => r.emoji === e).length]).filter(x => x[1]);
+  const foot = own
+    ? `<button class="st-btn" data-act="story-viewers" data-id="${id}">👁 ${S.storyViewers(id).length}${sum.length ? ' · ' + sum.map(([e, n]) => e + n).join(' ') : ''}</button><button class="st-btn" data-act="story-del" data-id="${id}">${ic('x')}</button>`
+    : `<div class="st-emo">${S.STORY_EMOJI.map(e => `<button class="${S.myReaction(id) === e ? 'on' : ''}" data-act="story-react" data-id="${id}" data-v="${e}">${e}</button>`).join('')}</div>
+      ${S.isAdmin(u) ? `<button class="st-btn" data-act="story-del" data-id="${id}">${ic('x')}${S.reportCount(id) ? ' ⚠ ' + S.reportCount(id) : ''}</button>` : `<button class="st-btn" data-act="story-report" data-id="${id}" ${S.reported(id) ? 'disabled' : ''}>${S.reported(id) ? t('story_reported') : ic('warn')}</button>`}`;
+  if (!(lastRoute || '').startsWith('story/')) stOrder = S.storyGroups().map(x => x.uid);
+  setTimeout(() => storyOpen(s));
+  return `<div class="story-view" data-keep data-id="${id}">
+    <div class="st-bars">${list.map((x, j) => `<i class="${j < i ? 'done' : ''}"><b ${j === i ? 'id="st-bar"' : ''}></b></i>`).join('')}</div>
+    <div class="st-top">${avatar(S.user(s.uid) || { name: s.name, role: 'member' }, 'sm')}<b>${esc(s.name)}</b><small>${ago(s.at)}</small><button class="st-x" data-act="story-close" aria-label="${t('close')}">×</button></div>
+    <div class="st-stage"><img id="st-img" alt="${esc(s.caption)}"><canvas id="st-cv" hidden></canvas><div class="st-load">…</div></div>
+    <button class="st-tap l" data-act="story-prev" aria-label="‹"></button><button class="st-tap r" data-act="story-next" aria-label="›"></button>
+    <div class="st-foot">${foot}</div></div>`;
+}
+async function storyOpen(s) {
+  clearTimeout(stTimer);
+  const img = $('#st-img'), cv = $('#st-cv'); if (!img) return;
+  if (s.demo) { const G = await import('./share.js'); await G.ready(); G.photoFrame(cv, { caption: s.caption, name: s.name, seed: s.id }); cv.hidden = false; img.hidden = true; }
+  else { const url = await S.storyUrl(s); if (!url) { $('.st-load').textContent = t('story_fail'); return; } img.src = url; await img.decode().catch(() => {}); }
+  if ($('.story-view')?.dataset.id !== s.id) return;
+  $('.st-load')?.remove();
+  S.markStorySeen(s.id);
+  const bar = $('#st-bar'); if (bar) { bar.style.transition = 'none'; bar.style.width = '0'; bar.offsetWidth; bar.style.transition = `width ${STORY_MS}ms linear`; bar.style.width = '100%'; }
+  stStart = Date.now(); stTimer = setTimeout(() => storyStep(1), STORY_MS);
+}
+function storyPause() { clearTimeout(stTimer); const bar = $('#st-bar'); if (bar) { const w = getComputedStyle(bar).width; bar.style.transition = 'none'; bar.style.width = w; } }
+// next / previous: inside one person's stories, then the next person; past the end back home
+function storyStep(d) {
+  clearTimeout(stTimer);
+  const id = $('.story-view')?.dataset.id; if (!id) return;
+  const all = S.storyGroups(), gs = [...stOrder.map(uid => all.find(g => g.uid === uid)).filter(Boolean), ...all.filter(g => !stOrder.includes(g.uid))];
+  const s = S.story(id), gi = gs.findIndex(g => g.uid === s?.uid);
+  if (gi < 0) { location.hash = '#/'; return; }
+  const list = gs[gi].list, i = list.findIndex(x => x.id === id);
+  let next = list[i + d];
+  if (!next) { const g2 = gs[gi + d]; next = g2 ? (d > 0 ? (g2.list.find(x => !S.storySeen(x.id)) || g2.list[0]) : g2.list[g2.list.length - 1]) : null; }
+  if (next) location.hash = '#/story/' + next.id; else if (d > 0) location.hash = '#/'; else storyOpen(s);
+}
+function viewersSheet(id) {
+  const v = S.storyViewers(id), rs = S.storyReactions(id);
+  sheet(`<h3>👁 ${v.length} · ${t('story_viewers')}</h3><section class="card list">${v.length ? v.map(x => `<div class="row"><span class="grow">${esc(x.name)}</span><span>${rs.find(r => r.uid === x.uid)?.emoji || ''}</span></div>`).join('') : `<div class="row muted">${t('story_noviews')}</div>`}</section>
+    <div class="sheet-btns"><button class="btn" data-act="close-sheet">${t('close')}</button></div>`);
+}
+// new story: own photo in the club frame (or plain), a short text, posted for 24 hours
+const stNew = { photo: null, style: 'club', caption: '' };
+function viewStoryNew(_, u) {
+  setTimeout(() => storyEditor(u));
+  return `<div class="story-edit" data-keep>
+    <label class="btn primary block"><input type="file" accept="image/*" id="sp" hidden>${ic('img')} ${t('story_pick')}</label>
+    <div class="seg" id="ss">${['club', 'plain'].map(v => `<button class="${stNew.style === v ? 'on' : ''}" data-v="${v}">${t('story_style_' + v)}</button>`).join('')}</div>
+    <label class="fld"><input id="scap" maxlength="120" placeholder="${t('story_cap_ph')}" value="${esc(stNew.caption)}"></label>
+    <div class="gfx-wrap"><canvas id="sc"></canvas></div>
+    <button class="btn primary block" id="spost" ${stNew.photo ? '' : 'disabled'}>${ic('share')} ${t('story_post')}</button>
+    <p class="small muted">${t('story_rules')}</p></div>`;
+}
+async function storyEditor(u) {
+  const cv = $('#sc'); if (!cv) return;
+  const G = await import('./share.js'); await G.ready();
+  const draw = () => G.photoFrame(cv, { photo: stNew.photo, caption: stNew.caption, name: u.name, style: stNew.style, seed: 'st' + u.id });
+  draw();
+  $('#sp').onchange = ev => { const f = ev.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => { stNew.photo = i; $('#spost').disabled = false; draw(); }; i.src = URL.createObjectURL(f); };
+  $('#ss').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; stNew.style = b.dataset.v; $('#ss').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+  $('#scap').oninput = ev => { stNew.caption = ev.target.value; draw(); };
+  $('#spost').onclick = async () => {
+    const b = $('#spost'); b.disabled = true; b.textContent = '…';
+    try { await S.postStory(await G.toJpeg(cv), stNew.caption.trim()); Object.assign(stNew, { photo: null, caption: '' }); toast(t('story_posted')); location.hash = '#/'; }
+    catch (e) { b.disabled = false; b.textContent = t('story_post'); toast(t('story_fail')); }
+  };
 }
 
 // ---------- coach's tasks ----------
@@ -1270,6 +1363,17 @@ document.addEventListener('click', ev => {
       render(); break; }
     case 'aw-announce': if (b.dataset.sure) { S.announceAwards(); toast(t('aw_sent')); render(); } else { b.dataset.sure = '1'; b.textContent = t('aw_sure'); } break;
     case 'gfx-format': gfx.format = b.dataset.v; render(); break;
+    case 'gfx-pstyle': gfx.pstyle = b.dataset.v; render(); break;
+    case 'gfx-story': { const cv = $('#gc'); if (!cv) break; b.disabled = true;
+      import('./share.js').then(G => G.toJpeg(cv)).then(blob => S.postStory(blob, '')).then(() => { toast(t('story_posted')); location.hash = '#/'; })
+        .catch(() => { b.disabled = false; toast(t('story_fail')); }); break; }
+    case 'story-next': storyStep(1); break;
+    case 'story-prev': storyStep(-1); break;
+    case 'story-close': location.hash = '#/'; break;
+    case 'story-react': { S.reactStory(b.dataset.id, b.dataset.v); const mine = S.myReaction(b.dataset.id); b.parentElement.querySelectorAll('[data-act="story-react"]').forEach(x => x.classList.toggle('on', x.dataset.v === mine)); break; }
+    case 'story-report': if (b.dataset.sure) { S.reportStory(b.dataset.id); b.disabled = true; b.textContent = t('story_reported'); } else { b.dataset.sure = '1'; b.textContent = t('story_report_sure'); storyPause(); } break;
+    case 'story-del': if (b.dataset.sure) { S.deleteStory(b.dataset.id); toast(t('story_deleted')); location.hash = '#/'; } else { b.dataset.sure = '1'; b.textContent = t('task_sure'); storyPause(); } break;
+    case 'story-viewers': storyPause(); viewersSheet(b.dataset.id); break;
     case 'gfx-nophoto': gfx.photo = null; render(); break;
     case 'gfx-share': case 'gfx-save': { if (b.dataset.act === 'gfx-save') toast(t('gfx_save_hint')); const cv = $('#gc'); if (cv) import('./share.js').then(G => G.shareCanvas(cv, gfx.name || 'ttsc.png')).catch(() => {}); break; }
     case 'tip-kind': S.setPref('tip-kind', b.dataset.v); render(); break;

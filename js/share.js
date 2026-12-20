@@ -248,6 +248,44 @@ export function list(canvas, o, { format = 'story', photo = null } = {}) {
   foot(ctx, W, H, story, R, o.line);
 }
 
+// ---------- PHOTO: someone's own photo in the club frame (studio and in-app stories) ----------
+// style 'club': red torn band at the bottom with the text, crest on top; 'plain': the photo with a small crest and the text
+export function photoFrame(canvas, { photo = null, caption = '', name = '', style = 'club', seed = 'photo' } = {}, { format = 'story' } = {}) {
+  const { W, H, ctx, story } = setup(canvas, format), R = rng(seed);
+  if (photo) cover(ctx, photo, 0, 0, W, H);
+  else { background(ctx, W, H, null, R); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.textAlign = 'center'; ctx.font = `600 ${story ? 64 : 54}px ${COND}`; ctx.fillText('📷', W / 2, H * 0.45); }
+  const cap = (caption || '').trim();
+  if (style === 'club') {
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.25); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.25);
+    if (logo) { const lh = story ? 190 : 150, lw = lh * logo.width / logo.height; ctx.drawImage(logo, 56, story ? 70 : 50, lw, lh); }
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.font = `700 ${story ? 58 : 48}px ${COND}`;
+    ctx.fillText('TTSC BUCHEN', W - 56, story ? 140 : 110);
+    if (name) { ctx.font = `600 ${story ? 40 : 34}px ${COND}`; ctx.globalAlpha = 0.9; ctx.fillText(name.toUpperCase(), W - 56, story ? 192 : 152); ctx.globalAlpha = 1; }
+    const bh = cap ? (story ? 330 : 270) : (story ? 150 : 120), y = H - bh;
+    tornBand(ctx, W, y, H, 'top', 'rgba(200,16,46,.93)', R);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    if (cap) { const lines = wrap(ctx, cap.toUpperCase(), W - 120, story ? 86 : 72, 2); lines.forEach((l, i) => ctx.fillText(l, 60, y + (story ? 120 : 100) + i * (story ? 92 : 76))); }
+    ctx.font = `600 ${story ? 34 : 28}px ${COND}`; ctx.globalAlpha = 0.85; ctx.fillText('TTSC BUCHEN E.V. · SEIT 1972', 60, H - (story ? 44 : 34)); ctx.globalAlpha = 1;
+    ctx.lineWidth = 14; ctx.strokeStyle = RED; ctx.strokeRect(7, 7, W - 14, y + 30);
+  } else {
+    const g = ctx.createLinearGradient(0, H * 0.6, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = g; ctx.fillRect(0, H * 0.6, W, H * 0.4);
+    if (logo) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 16; const lh = story ? 120 : 100, lw = lh * logo.width / logo.height; ctx.drawImage(logo, W - 50 - lw, 50, lw, lh); ctx.restore(); }
+    if (cap) { ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; const lines = wrap(ctx, cap, W - 120, story ? 72 : 60, 3, 600); lines.forEach((l, i, a) => ctx.fillText(l, 60, H - (story ? 120 : 90) - (a.length - 1 - i) * (story ? 80 : 66))); }
+  }
+}
+// break text into at most n lines that fit, shrinking the font if needed
+function wrap(ctx, text, maxW, size, n, weight = 700) {
+  for (let s = size; s >= 28; s -= 4) {
+    ctx.font = `${weight} ${s}px ${COND}`;
+    const lines = []; let cur = '';
+    for (const w of text.split(/\s+/)) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width <= maxW) cur = t; else { if (cur) lines.push(cur); cur = w; } }
+    if (cur) lines.push(cur);
+    if (lines.length <= n && lines.every(l => ctx.measureText(l).width <= maxW)) return lines;
+  }
+  return [text.slice(0, 60)];
+}
+export const toJpeg = canvas => new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+
 // share to Instagram/WhatsApp through the phone's share sheet, or download
 export async function shareCanvas(canvas, name) {
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));

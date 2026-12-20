@@ -41,6 +41,21 @@ Deno.serve(async (req) => {
     if (!goals.length) return Response.json({ updated });
     type = 'goal'; rows = goals;
   }
+  // stories past their 24 hours: delete the photos from storage, then the rows (views, reactions, reports go with them)
+  if (type === 'storyclean') {
+    const old = await db(`stories?select=id,path&expires_at=lte.${new Date().toISOString()}`);
+    if (old.length) {
+      const r = await fetch(`${URL_}/storage/v1/object/stories`, { method: 'DELETE', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: old.map((x: { path: string }) => x.path) }) });
+      if (r.ok) await db(`stories?id=in.(${old.map((x: { id: string }) => x.id).join(',')})`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+      console.log('storyclean', old.length, 'expired,', r.ok ? 'deleted' : 'storage error ' + r.status);
+    }
+    return Response.json({ cleaned: old.length });
+  }
+  // a report: add the author's name of the story
+  if (type === 'story_reports' && rows.length) {
+    const st = await db(`stories?select=id,name&id=in.(${rows.map((r: { story_id: string }) => r.story_id).join(',')})`);
+    rows = rows.map((r: { story_id: string }) => ({ ...r, author: st.find((x: { id: string }) => x.id === r.story_id)?.name || '' }));
+  }
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const profiles = await db('profiles?select=id,name,role,plays,lang');
   const extra = type === 'reminders'

@@ -53,3 +53,14 @@ export const upsert = (table, rows, onConflict, how = 'merge') => call(`/rest/v1
 export const update = (table, filter, patch) => call(`/rest/v1/${table}?${filter}`, { method: 'PATCH', body: patch, headers: { Prefer: 'return=minimal' } });
 export const rpc = (fn, args = {}) => call(`/rest/v1/rpc/${fn}`, { method: 'POST', body: args });
 export const remove = (table, filter) => call(`/rest/v1/${table}?${filter}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+
+// ---------- story photos (private bucket 'stories') ----------
+export async function upload(path, blob) {
+  await fresh();
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/stories/${path}`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }, body: blob });
+  if (!r.ok) { const e = new Error('upload ' + r.status); e.status = r.status; throw e; }
+}
+// short-lived links to look at photos (1 hour)
+export const signUrls = paths => call('/storage/v1/object/sign/stories', { method: 'POST', body: { paths, expiresIn: 3600 } })
+  .then(list => Object.fromEntries((list || []).filter(x => x.signedURL).map(x => [x.path, SUPABASE_URL + '/storage/v1' + x.signedURL])));
+export const removeFiles = paths => call('/storage/v1/object/stories', { method: 'DELETE', body: { prefixes: paths } });

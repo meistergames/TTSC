@@ -436,6 +436,85 @@ create policy task_done_own on public.task_done for all using (player_id = auth.
   with check (player_id = auth.uid() and public.plays_football(auth.uid())
     and exists (select 1 from public.tasks t where t.id = task_id and (t.players is null or auth.uid() = any (t.players))));
 
+-- ---------- stories ----------
+-- Photos for the club only, 24 hours. The picture is in the private storage bucket 'stories' under <user id>/<file>;
+-- the app shows it through short-lived signed links. Expired stories are removed every hour by the notify function.
+create table if not exists public.stories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  name text not null default '',
+  path text not null check (path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$'),
+  caption text check (length(caption) <= 200),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '24 hours'
+);
+create table if not exists public.story_views (
+  story_id uuid not null references public.stories (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  name text not null default '', at timestamptz not null default now(),
+  primary key (story_id, user_id)
+);
+create table if not exists public.story_reactions (
+  story_id uuid not null references public.stories (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  name text not null default '', emoji text not null check (emoji in ('⚽', '🔥', '👏', '😂', '❤️')), at timestamptz not null default now(),
+  primary key (story_id, user_id)
+);
+create table if not exists public.story_reports (
+  story_id uuid not null references public.stories (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  at timestamptz not null default now(),
+  primary key (story_id, user_id)
+);
+alter table public.stories enable row level security;
+alter table public.story_views enable row level security;
+alter table public.story_reactions enable row level security;
+alter table public.story_reports enable row level security;
+-- the person's name is copied on (club members cannot read profiles)
+create or replace function public.story_name() returns trigger language plpgsql security definer set search_path = public as $$
+begin new.user_id := auth.uid(); select p.name into new.name from profiles p where p.id = new.user_id; new.name := coalesce(new.name, ''); return new; end $$;
+drop trigger if exists stories_name on public.stories;
+create trigger stories_name before insert on public.stories for each row execute function public.story_name();
+drop trigger if exists story_views_name on public.story_views;
+create trigger story_views_name before insert on public.story_views for each row execute function public.story_name();
+drop trigger if exists story_reactions_name on public.story_reactions;
+create trigger story_reactions_name before insert or update on public.story_reactions for each row execute function public.story_name();
+create or replace function public.story_owner(sid uuid) returns uuid language sql stable security definer set search_path = public as $$
+  select user_id from stories where id = sid $$;
+drop policy if exists stories_read on public.stories;
+create policy stories_read on public.stories for select using (public.is_club() and expires_at > now());
+drop policy if exists stories_add on public.stories;
+create policy stories_add on public.stories for insert with check (public.is_club() and split_part(path, '/', 1) = auth.uid()::text);
+drop policy if exists stories_delete on public.stories;
+create policy stories_delete on public.stories for delete using (user_id = auth.uid() or public.is_admin());
+-- views and reactions: the author sees them for his story, everyone sees his own
+drop policy if exists story_views_read on public.story_views;
+create policy story_views_read on public.story_views for select using (user_id = auth.uid() or public.story_owner(story_id) = auth.uid());
+drop policy if exists story_views_add on public.story_views;
+create policy story_views_add on public.story_views for insert with check (public.is_club() and user_id = auth.uid());
+drop policy if exists story_reactions_read on public.story_reactions;
+create policy story_reactions_read on public.story_reactions for select using (user_id = auth.uid() or public.story_owner(story_id) = auth.uid());
+drop policy if exists story_reactions_own on public.story_reactions;
+create policy story_reactions_own on public.story_reactions for all using (user_id = auth.uid()) with check (public.is_club() and user_id = auth.uid());
+-- reports: anyone in the club can report a story once; only the admin reads them
+drop policy if exists story_reports_read on public.story_reports;
+create policy story_reports_read on public.story_reports for select using (public.is_admin() or user_id = auth.uid());
+drop policy if exists story_reports_add on public.story_reports;
+create policy story_reports_add on public.story_reports for insert with check (public.is_club() and user_id = auth.uid());
+-- the private bucket (only where Supabase storage exists, not in the local test database)
+do $$ begin
+  if exists (select 1 from information_schema.schemata where schema_name = 'storage') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('stories', 'stories', false, 3000000, array['image/jpeg'])
+      on conflict (id) do update set public = false, file_size_limit = 3000000, allowed_mime_types = array['image/jpeg'];
+    drop policy if exists stories_obj_read on storage.objects;
+    create policy stories_obj_read on storage.objects for select to authenticated using (bucket_id = 'stories' and public.is_club());
+    drop policy if exists stories_obj_add on storage.objects;
+    create policy stories_obj_add on storage.objects for insert to authenticated with check (bucket_id = 'stories' and public.is_club() and (storage.foldername(name))[1] = auth.uid()::text);
+    drop policy if exists stories_obj_delete on storage.objects;
+    create policy stories_obj_delete on storage.objects for delete to authenticated using (bucket_id = 'stories' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin()));
+  end if;
+end $$;
+
 -- ---------- badges ----------
 -- Earned once and kept. The app works out what someone has earned from data they can see and saves it for them;
 -- the whole club sees everyone's badges.

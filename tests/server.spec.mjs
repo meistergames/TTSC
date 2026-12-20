@@ -314,6 +314,28 @@ try {
     check((await put(aTok)).ok && psql(`select count(*) from app_config where key = 'awards'`) === '1', 'admin announces the awards');
   }
 
+  // stories: own path only; the club sees them; views and reactions only for the author; reports only for the admin
+  {
+    const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;
+    const post = (tok, path) => fetch(url + 'rest/v1/stories', { method: 'POST', headers: { ...H(tok), Prefer: 'return=representation' }, body: JSON.stringify({ path }) });
+    const uuid = () => crypto.randomUUID();
+    check(!(await post(pTok, `${sub(stTok)}/${uuid()}.jpg`)).ok, 'nobody posts into someone else\'s folder');
+    const r = await post(pTok, `${sub(pTok)}/${uuid()}.jpg`); const sid = r.ok ? (await r.json())[0].id : null;
+    check(!!sid, 'a player posts a story');
+    const get = async (tok, q) => (await (await fetch(url + 'rest/v1/' + q, { headers: H(tok) })).json());
+    check((await get(stTok, 'stories?select=id,name&id=eq.' + sid))[0]?.name, 'the club sees the story with the name');
+    const add = (tok, t, body) => fetch(url + 'rest/v1/' + t, { method: 'POST', headers: H(tok), body: JSON.stringify({ story_id: sid, ...body }) });
+    check((await add(stTok, 'story_views', {})).ok && (await add(stTok, 'story_reactions', { emoji: '🔥' })).ok, 'a member views and reacts');
+    check((await get(pTok, 'story_views?select=name&story_id=eq.' + sid)).length === 1 && (await get(pTok, 'story_reactions?select=emoji&story_id=eq.' + sid))[0]?.emoji === '🔥', 'the author sees views and reactions');
+    check((await get(aTok, 'story_views?select=name&story_id=eq.' + sid)).length === 0, 'others do not see who viewed');
+    check((await add(stTok, 'story_reports', {})).ok && (await get(pTok, 'story_reports?select=story_id&story_id=eq.' + sid)).length === 0 && (await get(aTok, 'story_reports?select=story_id&story_id=eq.' + sid)).length === 1, 'reports only for the admin');
+    check((await fetch(url + 'rest/v1/stories?id=eq.' + sid, { method: 'DELETE', headers: { ...H(stTok), Prefer: 'return=representation' } }).then(x => x.json())).length === 0, 'a member cannot delete someone else\'s story');
+    psql(`update stories set expires_at = now() - interval '1 minute' where id = '${sid}'`);
+    check((await get(stTok, 'stories?select=id&id=eq.' + sid)).length === 0, 'expired stories are gone for everyone');
+    psql(`update stories set expires_at = now() + interval '1 hour' where id = '${sid}'`);
+    check((await fetch(url + 'rest/v1/stories?id=eq.' + sid, { method: 'DELETE', headers: { ...H(aTok), Prefer: 'return=representation' } }).then(x => x.json())).length === 1, 'the admin deletes any story');
+  }
+
   // badges: everyone saves only their own, the club reads all
   {
     const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;

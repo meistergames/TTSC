@@ -173,3 +173,26 @@ end $$;
 drop trigger if exists config_awards on public.app_config;
 create trigger config_awards after insert or update on public.app_config for each row execute function public.notify_awards();
 
+-- stories: a new one tells the club, a report tells the admin; expired ones are removed every hour (photo and row)
+drop trigger if exists stories_notify on public.stories;
+create trigger stories_notify after insert on public.stories referencing new table as new_rows for each statement execute function public.notify_hook();
+drop trigger if exists story_reports_notify on public.story_reports;
+create trigger story_reports_notify after insert on public.story_reports referencing new table as new_rows for each statement execute function public.notify_hook();
+create or replace function public.story_clean() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text; secret text;
+begin
+  if not exists (select 1 from stories where expires_at <= now()) then return; end if;
+  select value into url from private.app_secrets where key = 'function_url';
+  select value into secret from private.app_secrets where key = 'hook';
+  if url is null or secret is null then return; end if;
+  perform net.http_post(url := url, body := jsonb_build_object('type', 'storyclean'),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', secret));
+exception when others then raise warning 'story_clean: %', sqlerrm;
+end $$;
+revoke execute on function public.story_clean() from public, anon, authenticated;
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('ttsc-story-clean', '17 * * * *', 'select public.story_clean()');
+exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
+

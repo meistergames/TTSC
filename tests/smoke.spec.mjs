@@ -91,6 +91,25 @@ await shot('05b-badges');
 await go(''); check(await page.locator('.card.badge-new').count() === 0, 'badge card gone once seen');
 // season awards: a live race for everyone; only the admin announces
 await go('stats/awards'); check(await page.locator('.card.award').count() === 7 && await page.locator('[data-act="aw-announce"]').count() === 0, 'player sees the award race');
+// stories: three demo stories on home; open, react, go on, report; then post my own photo
+await go(''); check(await page.locator('.st-row .st-c.new').count() === 3, 'home shows unseen stories');
+await page.locator('.st-row .st-c.new').first().click(); await page.waitForSelector('.story-view'); await page.waitForTimeout(400);
+check(await page.locator('#st-cv:not([hidden])').count() === 1, 'story viewer shows the story');
+await page.click('[data-act="story-react"][data-v="🔥"]'); check(await page.locator('[data-act="story-react"].on').count() === 1, 'reaction set');
+await shot('05s-story');
+await page.click('[data-act="story-report"]'); await page.click('[data-act="story-report"]'); check(await page.locator('[data-act="story-report"][disabled]').count() === 1, 'story reported');
+const firstStory = await page.locator('.story-view').getAttribute('data-id');
+await page.click('.st-tap.r'); await page.waitForTimeout(300); check(await page.locator('.story-view').getAttribute('data-id') !== firstStory, 'tap right goes to the next story');
+await page.click('[data-act="story-close"]'); await page.waitForTimeout(150);
+check(await page.locator('.st-row .st-c.new').count() === 1, 'seen stories lose the ring');
+await go('story-new'); await page.setInputFiles('#sp', join(root, 'assets/logo.png')); await page.fill('#scap', 'Sieg heute!');
+await page.waitForFunction(() => !document.querySelector('#spost').disabled); await shot('05t-story-new');
+await page.click('#spost'); await page.waitForTimeout(400);
+check((await page.locator('.st-row').innerText()).includes('Deine'), 'my story on home');
+await page.locator('.st-row .st-c').nth(1).click(); await page.waitForSelector('.story-view');
+check(await page.locator('[data-act="story-viewers"]').count() === 1 && await page.locator('[data-act="story-report"]').count() === 0, 'own story: viewers, no report');
+await page.click('[data-act="story-close"]');
+await go('gfx/photo'); check(await canvasShot('g-photo') > 10000 && await page.locator('[data-act="gfx-story"]').count() === 1, 'studio: own photo template with story button');
 // share module: a player makes only his own graphics
 await go('share'); check(await page.locator('.gfx-t').count() >= 3 && !(await page.locator('.view').innerText()).includes('ENDSTAND'), 'player sees only his own graphics');
 await go('gfx/badge'); check(await canvasShot('g-badge') > 10000, 'badge graphic drawn');
@@ -210,6 +229,10 @@ await go('stats/awards'); await page.click('[data-act="aw-announce"]'); await pa
 check(await page.locator('[data-act="aw-announce"]').count() === 0 && await page.locator('.card.award.won').count() >= 3, 'admin announced the awards');
 await shot('09a-awards');
 await go(''); check(await page.locator('.card.award-due').count() === 1, 'awards card on home');
+// stories: the admin can delete anyone's story
+await go(''); await page.locator('.st-row .st-c:not(.add)').first().click(); await page.waitForSelector('.story-view');
+check(await page.locator('[data-act="story-del"]').count() === 1, 'admin can delete any story');
+await page.click('[data-act="story-close"]');
 // match graphic from the match page (admin only)
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]');
 await page.locator('.ev-match a.ev-main').first().click();

@@ -94,5 +94,10 @@ check(r.some(x => x.title.includes('SV Test 1:0 TTSC')), 'away goal against: sco
 r = plan({ type: 'awards', rows: [{ season: '2026-07-01' }], profiles: P });
 check(r.length >= 2 && r.every(x => x.url === '#/stats/awards'), 'awards push to the whole club');
 
+r = plan({ type: 'stories', rows: [{ id: 's1', user_id: 'p1', name: 'Anna' }], profiles: P });
+check(r.length >= 1 && !r.some(x => x.to === 'p1') && r.every(x => x.url === '#/story/s1' && x.tag === 'story'), 'new story to the club, not to the author');
+r = plan({ type: 'story_reports', rows: [{ story_id: 's1', author: 'Anna' }], profiles: P });
+check(r.length >= 1 && r.every(x => P.find(p => p.id === x.to).role === 'admin'), 'story report only to admins');
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');
