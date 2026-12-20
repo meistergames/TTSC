@@ -85,8 +85,8 @@ export function reload() {
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
     R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
-    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides]) => {
+    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'), qNew('avatars', 'select=*'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides, avatars]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -114,6 +114,7 @@ export function reload() {
     n.storyViews = sViews.map(x => ({ sid: x.story_id, uid: x.user_id, name: x.name, at: x.at }));
     n.storyReacts = sReacts.map(x => ({ sid: x.story_id, uid: x.user_id, name: x.name, emoji: x.emoji }));
     n.storyReports = sReports.map(x => ({ sid: x.story_id, uid: x.user_id }));
+    n.avatars = Object.fromEntries(avatars.map(a => [a.user_id, a.path]));
     n.slides = slides.map(x => ({ id: x.id, title: x.title, sub: x.sub || '', link: x.link || '', path: x.path || null, until: x.until }));
     n.badges = badges.map(b => ({ uid: b.user_id, key: b.key, at: b.at }));
     n.bonusA = bonusA.map(a => ({ qid: a.question_id, uid: a.user_id, name: a.name || '', answer: a.answer }));
@@ -122,6 +123,7 @@ export function reload() {
     n.season = season;
     n.config = Object.fromEntries(config.map(c => [c.key, c.value]));
     n.loaded = true; db = n; status.error = null; status.fresh = true;
+    signAvatars();
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(n)); } catch (e) { /* full or private: fine */ }
   }).catch(e => {
     status.error = e.message;
@@ -470,6 +472,31 @@ export function deleteStory(id) {
   const s = (db.stories || []).find(x => x.id === id); if (!s) return;
   db.stories = db.stories.filter(x => x.id !== id); persist();
   W(async () => { if (s.path) await R.removeFiles([s.path]); await R.remove('stories', 'id=eq.' + id); });
+}
+
+// ---------- profile photos ----------
+// one batch of short-lived links for all profile photos, then redraw
+async function signAvatars() {
+  const paths = Object.values(db.avatars || {}).filter(p => p && !(urls[p]?.until > Date.now()));
+  if (!paths.length) return;
+  const got = await R.signUrls(paths).catch(() => ({}));
+  Object.entries(got).forEach(([p, url]) => { urls[p] = { url, until: Date.now() + 50 * 60e3 }; });
+  emit();
+}
+export const avatarSrc = uid => { const p = (db.avatars || {})[uid]; if (!p) return null; if (p.startsWith('data:')) return p; return urls[p]?.url || null; };
+export async function setAvatar(blob) {
+  const u = me(); if (!u) return;
+  if (mode === 'demo') { const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }); (db.avatars ||= {})[u.id] = data; persist(); return; }
+  const old = (db.avatars || {})[u.id], path = `${u.id}/avatar-${crypto.randomUUID()}.jpg`;
+  await R.upload(path, blob);
+  await R.upsert('avatars', [{ user_id: u.id, path }], 'user_id');
+  (db.avatars ||= {})[u.id] = path; await signAvatars(); persist();
+  if (old && !old.startsWith('data:')) R.removeFiles([old]).catch(() => {});
+}
+export function removeAvatar() {
+  const u = me(), old = (db.avatars || {})[u?.id]; if (!old) return;
+  delete db.avatars[u.id]; persist();
+  W(async () => { await R.remove('avatars', 'user_id=eq.' + u.id); if (!old.startsWith('data:')) await R.removeFiles([old]); });
 }
 
 // ---------- home slides by the admin ----------

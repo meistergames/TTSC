@@ -90,7 +90,9 @@ const app = createServer(async (req, res) => {
   }
   if (u.pathname === '/js/config.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(`export const SUPABASE_URL = location.origin; export const SUPABASE_KEY = 'test-publishable';`); }
   const f = join(root, decodeURIComponent(u.pathname).replace(/\/$/, '/index.html'));
-  try { res.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); res.end(await readFile(f)); } catch { res.writeHead(404); res.end(); }
+  // read first, then answer (a missing file, e.g. the storage API that this test has no stand-in for, is a plain 404)
+  let file; try { file = await readFile(f); } catch { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': types[extname(f)] || 'application/octet-stream' }); res.end(file);
 }).listen(0);
 const url = `http://localhost:${app.address().port}/`;
 
@@ -334,6 +336,14 @@ try {
     check((await get(stTok, 'stories?select=id&id=eq.' + sid)).length === 0, 'expired stories are gone for everyone');
     psql(`update stories set expires_at = now() + interval '1 hour' where id = '${sid}'`);
     check((await fetch(url + 'rest/v1/stories?id=eq.' + sid, { method: 'DELETE', headers: { ...H(aTok), Prefer: 'return=representation' } }).then(x => x.json())).length === 1, 'the admin deletes any story');
+  }
+
+  // profile photos: own folder only, the club sees them
+  {
+    const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;
+    const put = (tok, owner) => fetch(url + 'rest/v1/avatars?on_conflict=user_id', { method: 'POST', headers: { ...H(tok), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify([{ user_id: sub(tok), path: `${owner}/avatar-${crypto.randomUUID()}.jpg` }]) });
+    check(!(await put(pTok, sub(stTok))).ok && (await put(pTok, sub(pTok))).ok, 'a profile photo only in one\'s own folder');
+    check((await (await fetch(url + 'rest/v1/avatars?select=path&user_id=eq.' + sub(pTok), { headers: H(stTok) })).json()).length === 1, 'the club sees profile photos');
   }
 
   // home slides: only the admin adds them, the club reads them

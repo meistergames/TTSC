@@ -575,3 +575,44 @@ body.playing .toast { z-index: 50; }
 .hero .st-c small { color: #fff; opacity: .92; }
 .slide > :not(.sl-img):not(.sl-shade) { position: relative; z-index: 1; }
 .slide::after { z-index: 0; }
+
+/* slides: grow with their content, long names smaller, never cut */
+.car-track { align-items: stretch; }
+.slide { height: auto; min-height: 200px; }
+.sl-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sl-title.long { font-size: 22px; }
+.sl-vs .sl-crest, .sl-vs .sl-opp, .sl-score .sl-crest, .sl-score .sl-opp { width: 44px; height: 44px; flex: none; } .sl-score .sl-crest, .sl-vs .sl-crest { height: auto; }
+.sl-opp { font-size: 17px; }
+
+/* profile photos */
+.av.has-img { background-size: cover; background-position: center; color: transparent; }
+.av-edit { position: relative; cursor: pointer; flex: none; }
+.av-edit i { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; border: 2px solid var(--card); }
+.av-edit i svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+.av-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 12px; }
+
+/* bottom bar (glass) and the menu from the right */
+#app:not(.chat-mode) .view { padding-bottom: calc(86px + var(--safe-b)); }
+.tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 10px); z-index: 20; width: min(calc(100% - 20px), 540px);
+  display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border-radius: 24px;
+  background: color-mix(in srgb, var(--card) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+#app.chat-mode .tabbar { display: none; }
+.tabbar a, .tabbar button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 18px; color: var(--muted); text-decoration: none; background: none; border: 0; font: inherit; }
+.tabbar svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar span { font-size: 10.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabbar .on { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+.tabbar .tb { position: absolute; top: 2px; right: calc(50% - 22px); min-width: 17px; height: 17px; line-height: 17px; font-size: 10px; padding: 0 4px; border-radius: 9px; background: var(--red); color: #fff; font-style: normal; font-weight: 800; }
+.drawer { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.dr-shade { position: absolute; inset: 0; background: rgba(0,0,0,.45); opacity: 0; transition: opacity .25s; }
+.dr-panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(86%, 380px); background: var(--bg); padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(var(--safe-b) + 20px);
+  transform: translateX(100%); transition: transform .3s cubic-bezier(.2,.8,.2,1); overflow-y: auto; box-shadow: -20px 0 40px rgba(0,0,0,.25); border-radius: 26px 0 0 26px; }
+.drawer.open { pointer-events: auto; } .drawer.open .dr-shade { opacity: 1; } .drawer.open .dr-panel { transform: none; }
+.dr-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 2px 14px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.dr-me { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; } .dr-me span { display: grid; } .dr-me small { color: var(--muted); }
+.dr-x { background: var(--sunk); border: 0; width: 36px; height: 36px; border-radius: 50%; font-size: 24px; line-height: 1; color: var(--ink); }
+.dr-sec { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 10px 2px 8px; }
+.dr-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; margin: 0 0 6px !important; }
+.dr-link { display: flex; gap: 8px; align-items: center; margin-top: 14px; padding: 12px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; font-weight: 700; }
+.dr-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.drawer.open .dr-grid .tile-m { animation: popIn .35s both; }

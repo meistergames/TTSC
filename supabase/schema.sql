@@ -515,6 +515,21 @@ do $$ begin
   end if;
 end $$;
 
+-- ---------- profile photos ----------
+-- Optional; the picture is in the private 'stories' bucket under the person's folder (avatar-<id>.jpg).
+-- The whole club sees them through short-lived links. Anyone can remove their own at any time.
+create table if not exists public.avatars (
+  user_id uuid primary key default auth.uid() references public.profiles (id) on delete cascade,
+  path text not null check (path ~ '^[0-9a-f-]{36}/avatar-[0-9a-f-]{36}\.jpg$'),
+  updated_at timestamptz not null default now()
+);
+alter table public.avatars enable row level security;
+drop policy if exists avatars_read on public.avatars;
+create policy avatars_read on public.avatars for select using (public.is_club());
+drop policy if exists avatars_own on public.avatars;
+create policy avatars_own on public.avatars for all using (user_id = auth.uid() or public.is_admin())
+  with check (user_id = auth.uid() and public.is_club() and split_part(path, '/', 1) = auth.uid()::text);
+
 -- ---------- home slides (the admin's own: fanshop, press, news) ----------
 -- Shown in the sliding part of the home screen next to the app's own slides. The picture is in the private
 -- 'stories' bucket under the admin's folder (slide-<id>.jpg), so stories' hourly cleanup never touches it.

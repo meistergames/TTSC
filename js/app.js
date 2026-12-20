@@ -87,7 +87,8 @@ function relDay(iso) {
   return d === 0 ? t('today') : d === 1 ? t('tomorrow') : d > 1 && d < 8 ? t('days_left', { n: d }) : '';
 }
 const initials = n => n.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-const avatar = (u, cls = '') => u ? `<span class="av ${cls} av-${u.role}">${S.isPlaying(u) && u.num ? u.num : initials(u.name)}</span>` : '';
+const avatar = (u, cls = '') => { if (!u) return ''; const src = u.id && S.avatarSrc(u.id);
+  return src ? `<span class="av ${cls} av-${u.role} has-img" style="background-image:url('${src}')"></span>` : `<span class="av ${cls} av-${u.role}">${S.isPlaying(u) && u.num ? u.num : initials(u.name)}</span>`; };
 const evTitle = e => e.type === 'match' ? `${e.home ? 'TTSC' : esc(e.opponent)} – ${e.home ? esc(e.opponent) : 'TTSC'}` : e.type === 'event' ? esc(e.title) : t('training');
 const evIcon = e => ic({ match: 'ball', training: 'cone', event: 'flag' }[e.type]);
 const evType = e => e.type === 'match' ? t('match') + ' · ' + t(e.home ? 'home' : 'away') : e.type === 'event' ? t('club_event') : t('training');
@@ -179,7 +180,7 @@ export function render() {
         : `<button class="back-btn" data-act="back" aria-label="${t('back')}">‹</button><span class="top-t">${esc(title)}</span>`}
       <a class="me-chip" href="#/me">${avatar(u, 'sm')}<span>${esc(u.name.split(' ')[0])}</span></a>
     </header>
-    <main class="view ${route === lastRoute ? '' : 'enter'}">${body}</main>`;
+    <main class="view ${route === lastRoute ? '' : 'enter'}">${body}</main>${r === 'story' || r === 'story-new' ? '' : navBar(u, r)}`;
   const same = route === lastRoute; lastRoute = route;
   if (app.className === 'chat-mode') {
     const c = $('.composer #cm'); if (c && same) { c.value = draft; if (focused) c.focus(); }
@@ -246,7 +247,6 @@ function awardsView(u) {
 function viewHome(_, u) {
   S.awardBadges();
   const next = S.upcoming()[0], b = badges(u);
-  const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}" style="--c:${m.c || 'var(--red)'}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
   const today = new Date();
   let html = `<section class="hero"><div class="hero-glow"></div>
       <div class="hero-top"><div><small class="hero-date">${today.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</small>
@@ -258,9 +258,7 @@ function viewHome(_, u) {
       <div class="car-dots">${slides.map((_, i) => `<i data-i="${i}"></i>`).join('')}</div></section>
     ${S.isAdmin(u) ? `<a class="car-admin" href="#/slides">${ic('pen')} ${t('slides_manage')}</a>` : ''}
     ${next && S.isTeam(u) ? `<div class="sec-t">${t('home_next')}</div>${eventCard(next, u, true)}` : ''}
-  </div><div class="home-side">
-    <div class="sec-t">${t('home_modules')}</div>
-    <div class="grid mods">${MODS.filter(m => S.can(u, m.k)).map(tile).join('')}</div>`;
+  </div><div class="home-side">`;
   if (S.isAdmin(u) && S.pendingUsers().length) html += `<a class="card notice" href="#/members"><span class="dot"></span><b>${t('pending_n', { n: S.pendingUsers().length })}</b><span class="chev">›</span></a>`;
   if (S.isPlaying(u)) {
     const a = S.availability(u.id).s;
@@ -271,6 +269,25 @@ function viewHome(_, u) {
   html += installCard() + pushCard(true) + `</div></div>`;
   setTimeout(initCarousel);
   return html;
+}
+
+// ---------- bottom bar and the menu that opens from the right ----------
+// bar: home, three main modules the person may use, menu; the menu holds every module (staff ones apart)
+const NAV_ICONS = { home: 'M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5', menu: 'M4 7h16M4 12h16M4 17h10' };
+function modTile(u, m, b) {
+  return `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}" style="--c:${m.c || 'var(--red)'}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
+}
+function navBar(u, r) {
+  const b = badges(u), mods = MODS.filter(m => S.can(u, m.k)), main = ['cal', 'msg', 'stats', 'tips', 'games', 'share'].filter(k => S.can(u, k)).slice(0, 3);
+  const cur = MOD_OF[r] || r, rest = Object.entries(b).filter(([k]) => !main.includes(k)).reduce((n, [, v]) => n + (+v || 0), 0);
+  const item = (k, href, label, icon, n) => `<a class="${cur === k ? 'on' : ''}" href="${href}">${svg(icon)}<span>${label}</span>${n ? `<i class="tb">${n}</i>` : ''}</a>`;
+  return `<nav class="tabbar">${item('', '#/', t('nav_home'), NAV_ICONS.home)}${main.map(k => item(k, '#/' + k, t('mod_' + k), ICONS[k], b[k])).join('')}
+      <button type="button" data-act="menu">${svg(NAV_ICONS.menu)}<span>${t('nav_menu')}</span>${rest ? `<i class="tb">${rest}</i>` : ''}</button></nav>
+    <div class="drawer" id="drawer"><div class="dr-shade" data-act="menu-close"></div><aside class="dr-panel">
+      <div class="dr-head"><a href="#/me" class="dr-me">${avatar(u)}<span><b>${esc(u.name)}</b><small>${t('role_' + u.role)}</small></span></a><button class="dr-x" data-act="menu-close" aria-label="${t('close')}">×</button></div>
+      <div class="dr-sec">${t('home_modules')}</div><div class="grid mods dr-grid">${mods.filter(m => !m.staff).map(m => modTile(u, m, b)).join('')}</div>
+      ${mods.some(m => m.staff) ? `<div class="dr-sec">${t('nav_admin')}</div><div class="grid mods dr-grid">${mods.filter(m => m.staff).map(m => modTile(u, m, b)).join('')}</div>` : ''}
+      <a class="dr-link" href="#/me">${ic('pen')} ${t('mod_me')}</a></aside></div>`;
 }
 
 // ---------- home slides: the app's own content plus the admin's slides (fanshop, press, news) ----------
@@ -293,7 +310,7 @@ function homeSlides(u) {
   if (nm) { const tipOpen = S.tipOpen(nm) && !S.myTip(nm.id);
     out.push(slide('next', tipOpen ? '#/tips' : '#/ev/' + nm.id, `<span class="sl-kick">${t('sl_next')} · ${whenTxt(nm.date)}</span>
       <div class="sl-vs">${nm.home ? crestImg : oppBadge(nm.opponent)}<b>VS</b>${nm.home ? oppBadge(nm.opponent) : crestImg}</div>
-      <b class="sl-title">${evTitle(nm)}</b><span class="sl-sub">${fmtDate(nm.date, { weekday: 'long' })} · ${nm.time}${nm.place ? ' · ' + esc(nm.place) : ''}</span>
+      <b class="sl-title ${nm.opponent.length > 18 ? 'long' : ''}">${esc(nm.opponent)}</b><span class="sl-sub">${fmtDate(nm.date, { weekday: 'long' })} · ${nm.time}${nm.place ? ' · ' + esc(nm.place) : ''}</span>
       ${tipOpen ? `<span class="sl-cta">${t('sl_cta_tip')} ›</span>` : ''}`)); }
   // last result, player of the match, rating
   const lm = S.pastEvents().find(e => e.type === 'match' && e.result);
@@ -1235,9 +1252,23 @@ function pushCard(home = false) {
     : `<small>${t('push_why')}</small><button class="btn primary sm" data-act="push-on">${t('push_turn_on')}</button>`;
   return `<section class="card install push"><span class="inst-ic">${ic('bell')}</span><div class="grow"><b>${t('push_title')}</b>${body}</div>${home ? `<button class="x" data-act="push-hide" aria-label="${t('close')}">✕</button>` : ''}</section>`;
 }
+// profile photo: middle square of the picture, 320 px, JPEG
+function avatarPick(f) {
+  if (!f) return;
+  const i = new Image();
+  i.onload = async () => {
+    const c = document.createElement('canvas'), N = 320, m = Math.min(i.width, i.height); c.width = c.height = N;
+    c.getContext('2d').drawImage(i, (i.width - m) / 2, (i.height - m) / 2, m, m, 0, 0, N, N);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+    try { await S.setAvatar(blob); toast(t('av_saved')); render(); } catch (e) { toast(t('story_fail')); }
+  };
+  i.src = URL.createObjectURL(f);
+}
 function viewMe(_, u) {
+  setTimeout(() => ['#avp', '#avp2'].forEach(id => { const f = $(id); if (f) f.onchange = ev => avatarPick(ev.target.files[0]); }));
   S.setPref('badge-seen', S.badgesOf(u.id).map(b => b.key).join(','));
-  return `<section class="card profile-h sm">${avatar(u, 'lg')}<div><b>${esc(u.name)}</b><div class="muted small">${t('role_' + u.role)}${u.plays ? ' · ' + t('also_plays') : ''}${u.title ? ' · ' + esc(u.title) : ''}</div></div>${S.isPlaying(u) ? `<a class="btn sm" href="#/stats/me">${t('my_stats')}</a>` : ''}</section>
+  return `<section class="card profile-h sm"><label class="av-edit"><input type="file" accept="image/*" id="avp" hidden>${avatar(u, 'lg')}<i>${ic('cam')}</i></label><div><b>${esc(u.name)}</b><div class="muted small">${t('role_' + u.role)}${u.plays ? ' · ' + t('also_plays') : ''}${u.title ? ' · ' + esc(u.title) : ''}</div></div>${S.isPlaying(u) ? `<a class="btn sm" href="#/stats/me">${t('my_stats')}</a>` : ''}</section>
+    <div class="av-btns"><label class="btn sm"><input type="file" accept="image/*" id="avp2" hidden>${ic('cam')} ${S.avatarSrc(u.id) ? t('av_change') : t('av_add')}</label>${S.avatarSrc(u.id) ? `<button class="btn sm danger-ghost" data-act="av-del">${ic('x')} ${t('av_remove')}</button>` : ''}</div>
     ${badgeList(u.id, true)}
     ${pushCard()}
     <div class="sec-t">${t('language')}</div><section class="card"><div class="seg">${Object.entries(LANGS).map(([k, v]) => `<button class="${u.lang === k ? 'on' : ''}" data-act="lang" data-v="${k}">${v}</button>`).join('')}</div><small class="muted">${t('multi_hint')}</small></section>
@@ -1571,6 +1602,9 @@ document.addEventListener('click', ev => {
     case 'aw-announce': if (b.dataset.sure) { S.announceAwards(); toast(t('aw_sent')); render(); } else { b.dataset.sure = '1'; b.textContent = t('aw_sure'); } break;
     case 'gfx-format': gfx.format = b.dataset.v; render(); break;
     case 'slide-new': slideSheet(); break;
+    case 'av-del': S.removeAvatar(); render(); break;
+    case 'menu': $('#drawer')?.classList.add('open'); break;
+    case 'menu-close': $('#drawer')?.classList.remove('open'); break;
     case 'slide-del': if (b.dataset.sure) { S.deleteSlide(b.dataset.id); render(); } else { b.dataset.sure = '1'; b.textContent = t('task_sure'); } break;
     case 'gfx-pstyle': gfx.pstyle = b.dataset.v; render(); break;
     case 'gfx-story': { const cv = $('#gc'); if (!cv) break; b.disabled = true;

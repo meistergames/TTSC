@@ -95,6 +95,14 @@ await go(''); check(await page.locator('.hero .st-row').count() === 1 && await p
 await page.waitForTimeout(900); await shot('05h-home'); await page.evaluate(() => window.scrollTo(0, 700)); await page.waitForTimeout(200); await shot('05h-home2'); await page.evaluate(() => window.scrollTo(0, 0));
 { const a = await page.locator('.car-track').evaluate(e => e.scrollLeft); await page.waitForTimeout(6200); const b = await page.locator('.car-track').evaluate(e => e.scrollLeft); check(b > a, 'slides move by themselves'); }
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'home is not wider than the screen');
+check(await page.locator('.car-track .slide').evaluateAll(a => a.every(e => { const b = e.getBoundingClientRect(); return [...e.children].every(c => c.getBoundingClientRect().bottom <= b.bottom + 1); })), 'no slide is cut off');
+check(await page.locator('.home-main .tile-m, .home-side .tile-m').count() === 0 && await page.locator('.tabbar a, .tabbar button').count() === 5, 'modules moved to the bottom bar and the menu');
+await page.click('.tabbar [data-act="menu"]'); await page.waitForTimeout(400); check(await page.locator('.drawer.open .dr-grid .tile-m').count() >= 6, 'menu opens from the right with all modules');
+await shot('05m-menu'); await page.click('.dr-x'); await page.waitForTimeout(300);
+// profile photo
+await go('me'); await page.setInputFiles('#avp2', join(root, 'assets/logo.png')); await page.waitForSelector('[data-act="av-del"]', { timeout: 3000 }).catch(() => {});
+check(await page.locator('.profile-h .av.has-img').count() === 1 && await page.locator('[data-act="av-del"]').count() === 1, 'profile photo added');
+await go(''); check(await page.locator('.hero .av.has-img').count() >= 1, 'profile photo shows in the stories row');
 // stories: three demo stories on home; open, react, go on, report; then post my own photo
 await go(''); check(await page.locator('.st-row .st-c.new').count() === 3, 'home shows unseen stories');
 await page.locator('.st-row .st-c.new').first().click(); await page.waitForSelector('.story-view'); await page.waitForTimeout(400);
