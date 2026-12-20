@@ -336,6 +336,14 @@ try {
     check((await fetch(url + 'rest/v1/stories?id=eq.' + sid, { method: 'DELETE', headers: { ...H(aTok), Prefer: 'return=representation' } }).then(x => x.json())).length === 1, 'the admin deletes any story');
   }
 
+  // home slides: only the admin adds them, the club reads them
+  {
+    const add = tok => fetch(url + 'rest/v1/slides', { method: 'POST', headers: H(tok), body: JSON.stringify({ title: 'Fanshop', link: 'https://ttsc-buchen.fan12.de/' }) });
+    check(!(await add(pTok)).ok && (await add(aTok)).ok, 'only the admin adds home slides');
+    check(!(await fetch(url + 'rest/v1/slides', { method: 'POST', headers: H(aTok), body: JSON.stringify({ title: 'x', link: 'javascript:alert(1)' }) })).ok, 'slide links must be https or in the app');
+    check((await (await fetch(url + 'rest/v1/slides?select=title', { headers: H(stTok) })).json()).length >= 1, 'the club sees the slides');
+  }
+
   // badges: everyone saves only their own, the club reads all
   {
     const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;

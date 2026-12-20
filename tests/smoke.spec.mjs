@@ -79,18 +79,22 @@ const liveId = await page.evaluate(async () => {
   return e.id;
 });
 await go('ev/' + liveId); await go('');
-check((await page.locator('.band .card.live').innerText()).match(/\b(6[4-7])'/), 'live score with minute on home');
+check((await page.locator('.slide.sl-live').innerText()).match(/\b(6[4-7])'/) && await page.locator('.car-track .slide').first().evaluate(e => e.classList.contains('sl-live')), 'live score is the first slide, with minute');
 await shot('05l-live');
 await go('ev/' + liveId); check(await page.locator('.card.live .live-goals span').count() === 3, 'match page lists the goals');
 await page.evaluate(async id => { const S = await import(new URL('js/store.js', location.href).href); delete S.data().events.find(x => x.id === id).live; }, liveId);
 // badges: earned ones show on home once and on the profile (all 14 for a player, the missing ones greyed)
 await go('');
-check(await page.locator('.card.badge-new').count() === 1, 'new badge card on home');
+check(await page.locator('.slide.sl-badge').count() === 1, 'new badge slide on home');
 await go('me'); check(await page.locator('.card.badges .badge').count() === 14 && await page.locator('.badge.got').count() >= 1, 'profile lists badges');
 await shot('05b-badges');
-await go(''); check(await page.locator('.card.badge-new').count() === 0, 'badge card gone once seen');
 // season awards: a live race for everyone; only the admin announces
 await go('stats/awards'); check(await page.locator('.card.award').count() === 7 && await page.locator('[data-act="aw-announce"]').count() === 0, 'player sees the award race');
+// new home: hero with stories, sliding slides that move by themselves, modules below
+await go(''); check(await page.locator('.hero .st-row').count() === 1 && await page.locator('.car-track .slide').count() >= 6, 'home: hero, stories and slides');
+await page.waitForTimeout(900); await shot('05h-home'); await page.evaluate(() => window.scrollTo(0, 700)); await page.waitForTimeout(200); await shot('05h-home2'); await page.evaluate(() => window.scrollTo(0, 0));
+{ const a = await page.locator('.car-track').evaluate(e => e.scrollLeft); await page.waitForTimeout(6200); const b = await page.locator('.car-track').evaluate(e => e.scrollLeft); check(b > a, 'slides move by themselves'); }
+check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'home is not wider than the screen');
 // stories: three demo stories on home; open, react, go on, report; then post my own photo
 await go(''); check(await page.locator('.st-row .st-c.new').count() === 3, 'home shows unseen stories');
 await page.locator('.st-row .st-c.new').first().click(); await page.waitForSelector('.story-view'); await page.waitForTimeout(400);
@@ -246,7 +250,11 @@ await shot('09-motm');
 await go('stats/awards'); await page.click('[data-act="aw-announce"]'); await page.click('[data-act="aw-announce"]'); await page.waitForTimeout(100);
 check(await page.locator('[data-act="aw-announce"]').count() === 0 && await page.locator('.card.award.won').count() >= 3, 'admin announced the awards');
 await shot('09a-awards');
-await go(''); check(await page.locator('.card.award-due').count() === 1, 'awards card on home');
+await go(''); check(await page.locator('.slide.sl-award').count() === 1, 'awards slide on home');
+// home slides: the admin adds his own slide (fanshop item with link)
+await go('slides'); await page.click('[data-act="slide-new"]'); await page.fill('#slt', 'Winterjacke im Fanshop'); await page.fill('#sll', 'https://ttsc-buchen.fan12.de/');
+await page.click('#slok'); await page.waitForTimeout(200); check((await page.locator('.view').innerText()).includes('Winterjacke'), 'admin adds a slide');
+await go(''); { const tx = await page.locator('.car-track').evaluate(e => e.textContent); check(tx.toUpperCase().includes('WINTERJACKE'), 'own slide on home: ' + tx.slice(0, 200)); }
 // stories: the admin can delete anyone's story
 await go(''); await page.locator('.st-row .st-c:not(.add)').first().click(); await page.waitForSelector('.story-view');
 check(await page.locator('[data-act="story-del"]').count() === 1, 'admin can delete any story');

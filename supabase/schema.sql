@@ -515,6 +515,24 @@ do $$ begin
   end if;
 end $$;
 
+-- ---------- home slides (the admin's own: fanshop, press, news) ----------
+-- Shown in the sliding part of the home screen next to the app's own slides. The picture is in the private
+-- 'stories' bucket under the admin's folder (slide-<id>.jpg), so stories' hourly cleanup never touches it.
+create table if not exists public.slides (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(title) between 1 and 80),
+  sub text check (length(sub) <= 140),
+  link text check (link ~ '^(https://|#/)'),
+  path text check (path ~ '^[0-9a-f-]{36}/slide-[0-9a-f-]{36}\.jpg$'),
+  until date,
+  created_at timestamptz not null default now()
+);
+alter table public.slides enable row level security;
+drop policy if exists slides_read on public.slides;
+create policy slides_read on public.slides for select using (public.is_club() and (until is null or until >= current_date));
+drop policy if exists slides_admin on public.slides;
+create policy slides_admin on public.slides for all using (public.is_admin()) with check (public.is_admin());
+
 -- ---------- badges ----------
 -- Earned once and kept. The app works out what someone has earned from data they can see and saves it for them;
 -- the whole club sees everyone's badges.

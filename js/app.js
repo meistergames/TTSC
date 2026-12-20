@@ -133,7 +133,7 @@ function badges(u) {
 }
 
 // ---------- router ----------
-const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx, story: viewStory, 'story-new': viewStoryNew };
+const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx, story: viewStory, 'story-new': viewStoryNew, slides: viewSlides };
 const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips', share: 'share', gfx: 'share' };
 // The back arrow goes one level up, not to the previous screen: a match → calendar,
 // a player → player tracking (staff) or player stats, any module (and its tabs) → home.
@@ -141,7 +141,7 @@ function parentOf({ r }, u) {
   if (r === 'ev') return 'cal';
   if (r === 'task') return 'tasks';
   if (r === 'gfx') return 'share';
-  if (r === 'story' || r === 'story-new') return '';
+  if (r === 'story' || r === 'story-new' || r === 'slides') return '';
   if (r === 'p') return S.can(u, 'players') ? 'players' : 'stats/players';
   return '';
 }
@@ -171,7 +171,7 @@ export function render() {
   const mod = MOD_OF[r];
   const view = routes[r] || viewHome;
   const body = mod && !S.can(u, mod) ? `<div class="card empty locked">${ic('lock')} ${t('no_access')}</div>` : view(id, u);
-  const title = r === '' ? t('appName') : r === 'me' ? t('mod_me') : r === 'story-new' || r === 'story' ? t('story_new') : t('mod_' + mod);
+  const title = r === '' ? t('appName') : r === 'me' ? t('mod_me') : r === 'story-new' || r === 'story' ? t('story_new') : r === 'slides' ? t('slides_manage') : t('mod_' + mod);
   app.className = r === 'msg' && id !== 'notes' && S.can(u, 'msg') ? 'chat-mode' : '';
   app.innerHTML = `
     <header class="top">
@@ -179,7 +179,7 @@ export function render() {
         : `<button class="back-btn" data-act="back" aria-label="${t('back')}">‹</button><span class="top-t">${esc(title)}</span>`}
       <a class="me-chip" href="#/me">${avatar(u, 'sm')}<span>${esc(u.name.split(' ')[0])}</span></a>
     </header>
-    <main class="view">${body}</main>`;
+    <main class="view ${route === lastRoute ? '' : 'enter'}">${body}</main>`;
   const same = route === lastRoute; lastRoute = route;
   if (app.className === 'chat-mode') {
     const c = $('.composer #cm'); if (c && same) { c.value = draft; if (focused) c.focus(); }
@@ -245,19 +245,22 @@ function awardsView(u) {
 }
 function viewHome(_, u) {
   S.awardBadges();
-  const fresh = S.badgesOf(u.id).filter(b => Date.now() - new Date(b.at).getTime() < 3 * 864e5 && !(S.pref('badge-seen') || '').split(',').includes(b.key));
   const next = S.upcoming()[0], b = badges(u);
-  let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${storyRow(u)}${S.liveMatches().map(liveCard).join('')}${next ? eventCard(next, u, true, true) : ''}</section>`;
-  // modules first, as one block of four per row; staff modules have a grey icon
-  const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
-  if (fresh.length) html += `<a class="card notice badge-new" href="#/me"><span class="notice-ic medal">${badgeIc(S.BADGES.find(x => x.k === fresh[fresh.length - 1].key)?.ic || 'medal')}</span><span class="grow"><b>${t('badge_new')}</b><small>${fresh.map(b => t('bd_' + b.key)).join(' · ')}</small></span><span class="chev">›</span></a>`;
-  const aw = S.awardsInfo();
-  if (aw && S.awardsAnnounced() && Date.now() - new Date(aw.at).getTime() < 14 * 864e5) html += `<a class="card notice award-due" href="#/stats/awards"><span class="notice-ic medal">${ic('medal')}</span><span class="grow"><b>${t('aw_home')}</b><small>${t('aw_home_sub')}</small></span><span class="chev">›</span></a>`;
-  const tipDue = S.tipMatches().find(e => S.tipOpen(e) && !S.myTip(e.id) && e.date <= addDaysIso(7));
-  if (tipDue) html += `<a class="card notice rate-due" href="#/tips"><span class="notice-ic">${svg(ICONS.tips)}</span><span class="grow"><b>${t('tip_home')}</b><small>${teams(tipDue)} · ${fmtDate(tipDue.date)}</small></span><span class="chev">›</span></a>`;
-  const due = S.rateDue();
-  if (due) html += `<a class="card notice rate-due" href="#/ev/${due.id}"><span class="notice-ic">${ic('star')}</span><span class="grow"><b>${t('rate_players')}</b><small>${evTitle(due)}${due.result ? ` · ${due.result.us}:${due.result.them}` : ''}</small></span><span class="chev">›</span></a>`;
-  html += `<div class="grid mods">${MODS.filter(m => S.can(u, m.k)).map(tile).join('')}</div>`;
+  const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}" style="--c:${m.c || 'var(--red)'}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
+  const today = new Date();
+  let html = `<section class="hero"><div class="hero-glow"></div>
+      <div class="hero-top"><div><small class="hero-date">${today.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</small>
+        <h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1></div></div>
+      ${storyRow(u)}</section>`;
+  const slides = homeSlides(u);
+  html += `<div class="home-grid"><div class="home-main">
+    <section class="carousel"><div class="car-track">${slides.join('')}</div>
+      <div class="car-dots">${slides.map((_, i) => `<i data-i="${i}"></i>`).join('')}</div></section>
+    ${S.isAdmin(u) ? `<a class="car-admin" href="#/slides">${ic('pen')} ${t('slides_manage')}</a>` : ''}
+    ${next && S.isTeam(u) ? `<div class="sec-t">${t('home_next')}</div>${eventCard(next, u, true)}` : ''}
+  </div><div class="home-side">
+    <div class="sec-t">${t('home_modules')}</div>
+    <div class="grid mods">${MODS.filter(m => S.can(u, m.k)).map(tile).join('')}</div>`;
   if (S.isAdmin(u) && S.pendingUsers().length) html += `<a class="card notice" href="#/members"><span class="dot"></span><b>${t('pending_n', { n: S.pendingUsers().length })}</b><span class="chev">›</span></a>`;
   if (S.isPlaying(u)) {
     const a = S.availability(u.id).s;
@@ -265,9 +268,123 @@ function viewHome(_, u) {
       <div class="seg">${['fit', 'limited', 'injured'].map(s => `<button class="${a === s ? 'on s-' + s : ''}" data-act="avail" data-v="${s}">${t('avail_' + s)}</button>`).join('')}</div></section>`;
     S.pendingSelf(u.id).slice(0, 1).forEach(e => { html += `<button class="card notice ghost" data-act="self" data-eid="${e.id}"><span class="notice-ic">${ic('pen')}</span><span class="grow"><b>${t('to_assess')}</b><small>${evIcon(e)} ${evTitle(e)} · ${fmtDate(e.date)}</small></span><span class="chev">›</span></button>`; });
   }
-  html += installCard();
-  html += pushCard(true);
+  html += installCard() + pushCard(true) + `</div></div>`;
+  setTimeout(initCarousel);
   return html;
+}
+
+// ---------- home slides: the app's own content plus the admin's slides (fanshop, press, news) ----------
+const daysTo = d => Math.round((new Date(d + 'T12:00:00') - new Date(S.TODAY() + 'T12:00:00')) / 864e5);
+const whenTxt = d => { const n = daysTo(d); return n === 0 ? t('sl_today') : n === 1 ? t('sl_tomorrow') : t('sl_in_days', { n }); };
+const oppBadge = name => `<span class="sl-opp">${esc(initials(name))}</span>`;
+const crestImg = '<img class="sl-crest" src="assets/logo.png" alt="" width="58" height="60">';
+function slide(k, href, inner, ext = false) {
+  return `<a class="slide sl-${k}" href="${href}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${inner}</a>`;
+}
+function homeSlides(u) {
+  const out = [];
+  // live match first
+  S.liveMatches().forEach(e => { const l = e.live, min = S.liveMinute(l);
+    out.push(slide('live', '#/ev/' + e.id, `<span class="sl-kick"><i class="sl-dot"></i>${l.phase === 'end' ? t('live_end') : t('live_now')}${min ? ' · ' + min + "'" : l.phase === 'ht' ? ' · ' + t('live_ht') : ''}</span>
+      <div class="sl-score">${e.home ? crestImg : oppBadge(e.opponent)}<b>${e.home ? `${l.us}:${l.them}` : `${l.them}:${l.us}`}</b>${e.home ? oppBadge(e.opponent) : crestImg}</div>
+      <span class="sl-sub">${evTitle(e)}</span>`)); });
+  // next match
+  const nm = S.upcoming().find(e => e.type === 'match');
+  if (nm) { const tipOpen = S.tipOpen(nm) && !S.myTip(nm.id);
+    out.push(slide('next', tipOpen ? '#/tips' : '#/ev/' + nm.id, `<span class="sl-kick">${t('sl_next')} · ${whenTxt(nm.date)}</span>
+      <div class="sl-vs">${nm.home ? crestImg : oppBadge(nm.opponent)}<b>VS</b>${nm.home ? oppBadge(nm.opponent) : crestImg}</div>
+      <b class="sl-title">${evTitle(nm)}</b><span class="sl-sub">${fmtDate(nm.date, { weekday: 'long' })} · ${nm.time}${nm.place ? ' · ' + esc(nm.place) : ''}</span>
+      ${tipOpen ? `<span class="sl-cta">${t('sl_cta_tip')} ›</span>` : ''}`)); }
+  // last result, player of the match, rating
+  const lm = S.pastEvents().find(e => e.type === 'match' && e.result);
+  if (lm) { const m = S.rateSummary(lm.id)?.motm || [], due = S.rateDue()?.id === lm.id;
+    const sc = Object.entries(S.matchStats(lm.id)).filter(([, x]) => x.g).map(([pid, x]) => (S.user(pid)?.name || '').split(' ').slice(-1)[0] + (x.g > 1 ? ' ' + x.g + '×' : ''));
+    const r = lm.result, k = r.us > r.them ? 'w' : r.us === r.them ? 'd' : 'l';
+    out.push(slide('last r-' + k, '#/ev/' + lm.id, `<span class="sl-kick">${t('sl_last')} · ${fmtDate(lm.date)}</span>
+      <div class="sl-score">${lm.home ? crestImg : oppBadge(lm.opponent)}<b>${lm.home ? `${r.us}:${r.them}` : `${r.them}:${r.us}`}</b>${lm.home ? oppBadge(lm.opponent) : crestImg}</div>
+      <span class="sl-sub">${sc.length ? '⚽ ' + esc(sc.join(' · ')) : evTitle(lm)}</span>
+      ${m.length ? `<span class="sl-motm">${ic('star')} ${esc(m.map(x => x.name).join(' & '))}</span>` : ''}
+      ${due ? `<span class="sl-cta">${t('sl_cta_rate')} ›</span>` : ''}`)); }
+  // the admin's own slides
+  S.homeSlides().forEach(x => out.push(slide('own' + (x.path || x.data ? ' has-img' : ''), x.link || '#/', `${x.path || x.data ? `<img class="sl-img" data-slide="${x.id}" alt="">` : ''}<div class="sl-shade"></div>
+    <span class="sl-kick">TTSC BUCHEN</span><b class="sl-title">${esc(x.title)}</b>${x.sub ? `<span class="sl-sub">${esc(x.sub)}</span>` : ''}${x.link ? `<span class="sl-cta">${t('sl_cta_more')} ›</span>` : ''}`, /^https:/.test(x.link))));
+  // season awards just announced, my new badge
+  const aw = S.awardsInfo();
+  if (aw && S.awardsAnnounced() && Date.now() - new Date(aw.at).getTime() < 14 * 864e5) out.push(slide('award', '#/stats/awards', `<span class="sl-kick">${t('awards')}</span><span class="sl-big-ic">${ic('medal')}</span><b class="sl-title">${t('aw_home')}</b><span class="sl-cta">${t('aw_home_sub')} ›</span>`));
+  const fresh = S.badgesOf(u.id).filter(x => Date.now() - new Date(x.at).getTime() < 3 * 864e5);
+  if (fresh.length) { const bd = S.BADGES.find(x => x.k === fresh[fresh.length - 1].key);
+    out.push(slide('badge', '#/me', `<span class="sl-kick">${t('badge_new')}</span><span class="sl-medal">${badgeIc(bd?.ic || 'medal')}</span><b class="sl-title">${fresh.map(x => t('bd_' + x.key)).join(' · ')}</b>`)); }
+  // league table: our place and the top
+  const L = S.league() || STATIC_LEAGUE, us = L?.rows.find(r => r[1] === L.us);
+  if (us) out.push(slide('table', '#/stats', `<span class="sl-kick">${t('sl_table')}</span>
+    <div class="sl-place"><b>${us[0]}.</b><span>${t('sl_points', { n: us[7] })}<small>${esc(L.league)}</small></span></div>
+    <div class="sl-mini">${L.rows.slice(0, 3).map(r => `<span class="${r[1] === L.us ? 'us' : ''}"><i>${r[0]}</i>${esc(r[1])}<b>${r[7]}</b></span>`).join('')}</div>`));
+  // top scorers
+  const top = S.players().map(p => ({ p, g: S.playerStats(p.id).g })).filter(x => x.g).sort((a, b) => b.g - a.g).slice(0, 3);
+  if (top.length) out.push(slide('scorers', '#/stats/players', `<span class="sl-kick">${t('sl_scorers')}</span>
+    <div class="sl-podium">${top.map((x, i) => `<span class="p${i + 1}"><b>${x.g}</b>${esc(x.p.name.split(' ').slice(-1)[0])}</span>`).join('')}</div>`));
+  // prediction game, IQ league
+  const tt = S.tipTable('season'), mi = tt.findIndex(r => r.uid === u.id);
+  if (tt.length) out.push(slide('tips', '#/tips/table', `<span class="sl-kick">${t('sl_tips')}</span>
+    <div class="sl-rank">${tt.slice(0, 3).map((r, i) => `<span><i>${i + 1}</i>${esc(r.name)}<b>${r.points}</b></span>`).join('')}</div>${mi >= 0 ? `<span class="sl-sub">${t('sl_your_rank', { n: mi + 1 })}</span>` : ''}`));
+  const iq = S.iqLeague(0);
+  out.push(slide('iq', '#/games', `<span class="sl-kick">${t('iq_league')}</span>${iq.length ? `<div class="sl-rank">${iq.slice(0, 3).map((r, i) => `<span><i>${i + 1}</i>${esc(r.name)}<b>${r.points}</b></span>`).join('')}</div>` : `<span class="sl-big-ic">${ic('bulb')}</span>`}<span class="sl-cta">${t('sl_cta_play')} ›</span>`));
+  // graphics studio, fanshop, club website
+  out.push(slide('studio', '#/share', `<span class="sl-kick">${t('mod_share')}</span><span class="sl-big-ic">${svg(ICONS.share)}</span><b class="sl-title">${t('sl_studio_t')}</b><span class="sl-cta">${t('sl_cta_make')} ›</span>`));
+  out.push(slide('shop', 'https://ttsc-buchen.fan12.de/', `<span class="sl-kick">FANSHOP</span>${crestImg}<b class="sl-title">${t('sl_shop_t')}</b><span class="sl-sub">${t('sl_shop_s')}</span><span class="sl-cta">${t('sl_cta_shop')} ›</span>`, true));
+  out.push(slide('site', 'https://ttscbuchen.de/', `<span class="sl-kick">ttscbuchen.de</span><b class="sl-title">${t('sl_site_t')}</b><span class="sl-sub">${t('sl_site_s')}</span><span class="sl-cta">${t('sl_cta_site')} ›</span>`, true));
+  return out;
+}
+// sliding: by itself every 5.5 s, by finger any time (then it waits a little); keeps its place when the data refreshes
+let carIdx = 0, carTimer = null, carHold = 0;
+function initCarousel() {
+  const tr = $('.car-track'); if (!tr) return;
+  const n = tr.children.length, dots = [...document.querySelectorAll('.car-dots i')];
+  const step = () => (tr.children[1]?.offsetLeft ?? tr.scrollWidth) - tr.children[0].offsetLeft;
+  const mark = () => dots.forEach((d, i) => d.classList.toggle('on', i === carIdx));
+  carIdx = Math.min(carIdx, n - 1); tr.scrollLeft = carIdx * step(); mark();
+  tr.onscroll = () => { const i = Math.round(tr.scrollLeft / step()); if (i !== carIdx) { carIdx = i; mark(); } };
+  const hold = () => { carHold = Date.now() + 9000; };
+  tr.addEventListener('pointerdown', hold, { passive: true }); tr.addEventListener('touchstart', hold, { passive: true });
+  dots.forEach((d, i) => { d.onclick = () => { hold(); tr.scrollTo({ left: i * step(), behavior: 'smooth' }); }; });
+  clearInterval(carTimer);
+  carTimer = setInterval(() => {
+    if (!tr.isConnected) { clearInterval(carTimer); return; }
+    if (document.hidden || Date.now() < carHold || n < 2) return;
+    const i = (carIdx + 1) % n; tr.scrollTo({ left: i * step(), behavior: i ? 'smooth' : 'instant' });
+  }, 5500);
+  document.querySelectorAll('img[data-slide]').forEach(async img => { const x = S.homeSlides().find(s => s.id === img.dataset.slide); const url = x && await S.slideUrl(x); if (url) img.src = url; });
+}
+// admin: own slides for the home screen (picture, title, line, link, until)
+function viewSlides(_, u) {
+  if (!S.isAdmin(u)) return `<div class="card empty locked">${ic('lock')} ${t('no_access')}</div>`;
+  const list = S.homeSlides();
+  return `<p class="small muted">${t('slides_hint')}</p>
+    <button class="btn primary block" data-act="slide-new">${ic('pen')} ${t('slide_new')}</button>
+    <section class="card list">${list.length ? list.map(x => `<div class="row"><span class="grow"><b>${esc(x.title)}</b><small>${esc(x.sub || '')}${x.until ? ' · ' + t('slide_until') + ' ' + fmtDate(x.until) : ''}</small></span><button class="btn sm danger-ghost" data-act="slide-del" data-id="${x.id}">${ic('x')}</button></div>`).join('') : `<div class="row muted">${t('slides_empty')}</div>`}</section>`;
+}
+function slideSheet() {
+  let blob = null;
+  sheet(`<h3>${t('slide_new')}</h3>
+    <label class="btn block"><input type="file" accept="image/*" id="slp" hidden>${ic('img')} ${t('slide_img')}</label><canvas id="slc" class="slide-prev" hidden></canvas>
+    <label class="fld"><span>${t('slide_title')}</span><input id="slt" maxlength="80"></label>
+    <label class="fld"><span>${t('slide_sub')}</span><input id="sls" maxlength="140"></label>
+    <label class="fld"><span>${t('slide_link')}</span><input id="sll" maxlength="300" placeholder="https://…"></label><small class="muted">${t('slide_link_hint')}</small>
+    <label class="fld"><span>${t('slide_until')}</span><input id="slu" type="date"></label>
+    ${btns('slok')}`, el => {
+    $('#slp', el).onchange = ev => { const f = ev.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => {
+      const c = $('#slc', el), W = 1200, H = 750, k = Math.max(W / i.width, H / i.height); c.width = W; c.height = H;
+      c.getContext('2d').drawImage(i, (W - i.width * k) / 2, (H - i.height * k) / 2, i.width * k, i.height * k); c.hidden = false;
+      c.toBlob(b => { blob = b; }, 'image/jpeg', 0.85); }; i.src = URL.createObjectURL(f); };
+    $('#slok', el).onclick = async () => {
+      const title = $('#slt', el).value.trim(), link = $('#sll', el).value.trim();
+      if (!title) { toast(t('slide_need')); return; }
+      if (link && !/^(https:\/\/|#\/)/.test(link)) { toast(t('slide_link_hint')); return; }
+      $('#slok', el).disabled = true;
+      try { await S.addSlide({ title, sub: $('#sls', el).value.trim(), link, until: $('#slu', el).value || null, blob }); closeSheet(); toast(t('tip_saved')); render(); }
+      catch (e) { $('#slok', el).disabled = false; toast(t('story_fail')); }
+    };
+  });
 }
 
 // live score from the fussball.de ticker: home team on the left, minute or phase, goals
@@ -1453,6 +1570,8 @@ document.addEventListener('click', ev => {
       render(); break; }
     case 'aw-announce': if (b.dataset.sure) { S.announceAwards(); toast(t('aw_sent')); render(); } else { b.dataset.sure = '1'; b.textContent = t('aw_sure'); } break;
     case 'gfx-format': gfx.format = b.dataset.v; render(); break;
+    case 'slide-new': slideSheet(); break;
+    case 'slide-del': if (b.dataset.sure) { S.deleteSlide(b.dataset.id); render(); } else { b.dataset.sure = '1'; b.textContent = t('task_sure'); } break;
     case 'gfx-pstyle': gfx.pstyle = b.dataset.v; render(); break;
     case 'gfx-story': { const cv = $('#gc'); if (!cv) break; b.disabled = true;
       import('./share.js').then(G => G.toJpeg(cv)).then(blob => S.postStory(blob, '')).then(() => { toast(t('story_posted')); location.hash = '#/'; })

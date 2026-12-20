@@ -85,8 +85,8 @@ export function reload() {
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
     R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
-    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports]) => {
+    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -114,6 +114,7 @@ export function reload() {
     n.storyViews = sViews.map(x => ({ sid: x.story_id, uid: x.user_id, name: x.name, at: x.at }));
     n.storyReacts = sReacts.map(x => ({ sid: x.story_id, uid: x.user_id, name: x.name, emoji: x.emoji }));
     n.storyReports = sReports.map(x => ({ sid: x.story_id, uid: x.user_id }));
+    n.slides = slides.map(x => ({ id: x.id, title: x.title, sub: x.sub || '', link: x.link || '', path: x.path || null, until: x.until }));
     n.badges = badges.map(b => ({ uid: b.user_id, key: b.key, at: b.at }));
     n.bonusA = bonusA.map(a => ({ qid: a.question_id, uid: a.user_id, name: a.name || '', answer: a.answer }));
     n.taskDone = taskDone.map(d => ({ tid: d.task_id, pid: d.player_id, amount: d.amount != null ? +d.amount : null, note: d.note || '', at: d.done_at }));
@@ -424,7 +425,7 @@ export async function storyUrl(s) {
   if (!s.path) return null;
   const c = urls[s.path]; if (c && c.until > Date.now()) return c.url;
   const want = liveStories().filter(x => x.path && !(urls[x.path]?.until > Date.now())).map(x => x.path);
-  const got = await R.signUrls(want.length ? want : [s.path]).catch(() => ({}));
+  const got = await R.signUrls([...new Set([s.path, ...want, ...homeSlides().map(x => x.path).filter(Boolean)])]).catch(() => ({}));
   Object.entries(got).forEach(([p, url]) => { urls[p] = { url, until: Date.now() + 50 * 60e3 }; });
   return urls[s.path]?.url || null;
 }
@@ -469,6 +470,23 @@ export function deleteStory(id) {
   const s = (db.stories || []).find(x => x.id === id); if (!s) return;
   db.stories = db.stories.filter(x => x.id !== id); persist();
   W(async () => { if (s.path) await R.removeFiles([s.path]); await R.remove('stories', 'id=eq.' + id); });
+}
+
+// ---------- home slides by the admin ----------
+export const homeSlides = () => (db.slides || []).filter(x => !x.until || x.until >= TODAY());
+export async function slideUrl(x) { return x.data || (x.path ? storyUrl({ path: x.path }) : null); }
+export async function addSlide({ title, sub, link, until, blob }) {
+  const u = me(), id = crypto.randomUUID(); let path = null, data = null;
+  if (blob && mode === 'demo') data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+  if (blob && mode !== 'demo') { path = `${u.id}/slide-${crypto.randomUUID()}.jpg`; await R.upload(path, blob); }
+  const row = { id, title, sub: sub || null, link: link || null, path, until: until || null };
+  if (mode !== 'demo') await R.insert('slides', row);
+  (db.slides ||= []).unshift({ ...row, sub: sub || '', link: link || '', data }); persist();
+}
+export function deleteSlide(id) {
+  const x = (db.slides || []).find(s => s.id === id); if (!x) return;
+  db.slides = db.slides.filter(s => s.id !== id); persist();
+  W(async () => { if (x.path) await R.removeFiles([x.path]); await R.remove('slides', 'id=eq.' + id); });
 }
 
 // ---------- season awards ----------
@@ -996,5 +1014,5 @@ function seed() {
   const bonusQ = [{ id: 'q1', q: 'TTSC ligi kaçıncı sırada bitirir?', choices: ['1–3', '4–6', '7–10', '11+'], points: 10, closes: soon, answer: null },
     { id: 'q2', q: 'Rückrunde’de takımın gol kralı kim olur?', choices: null, points: 8, closes: soon, answer: null }];
   const bonusA = users.slice(2, 8).map((u, i) => ({ qid: 'q1', uid: u.id, name: u.name, answer: ['1–3', '4–6', '4–6', '7–10', '1–3', '4–6'][i] }));
-  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, tips, bonusQ, bonusA, badges: [], stories: demoStories(users), storyViews: [], storyReacts: [], storyReports: [], seen: {} };
+  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, tips, bonusQ, bonusA, badges: [], stories: demoStories(users), storyViews: [], storyReacts: [], storyReports: [], slides: [{ id: 'sl1', title: 'Neue Trikots im Fanshop', sub: 'Heim- und Auswärtstrikot, Schal und Mütze', link: 'https://ttsc-buchen.fan12.de/', path: null, until: null }], seen: {} };
 }
