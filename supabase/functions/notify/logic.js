@@ -3,6 +3,7 @@
 
 const TXT = {
   tr: {
+    goalUs: 'GOL! {score}', goalThem: 'Gol yedik · {score}', goalBody: "{min}'. dakika", 
     newEvent: 'Yeni etkinlik', newEvents: '{n} yeni etkinlik', training: 'Antrenman', match: 'Maç', event: 'Etkinlik',
     coachNote: 'Antrenöründen yeni not', coachNoteBody: '{name} sana bir not yazdı.',
     feedback: 'Oyuncudan geri bildirim', feedbackBody: '{name} antrenörlere yazdı.',
@@ -10,6 +11,7 @@ const TXT = {
     iqWeek: 'Futbol zekası ligi', iqWeekBody: 'Geçen haftanın birincisi: {name} ({points} puan). Yeni hafta başladı!', iqWeekWin: 'Geçen haftanın birincisi sensin ({points} puan)! Yeni hafta başladı.', tipRemind: 'Tahminini yaptın mı?', tipRemindBody: '{event} · {when}. Skor tahminin bekleniyor.', tipPts: 'Tahminin {tip}: +{pts} puan.', tipZero: 'Tahminin {tip}: bu sefer puan yok.', tipWeek: 'Tahmin oyunu', tipWeekBody: 'Geçen haftanın en iyi tahmincisi: {name} ({points} puan).', tipWeekWin: 'Geçen haftanın en iyi tahmincisi sensin ({points} puan)!', task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
   },
   de: {
+    goalUs: 'TOR für TTSC! {score}', goalThem: 'Gegentor · {score}', goalBody: "{min}. Minute", 
     newEvent: 'Neuer Termin', newEvents: '{n} neue Termine', training: 'Training', match: 'Spiel', event: 'Termin',
     coachNote: 'Neue Notiz von deinem Trainer', coachNoteBody: '{name} hat dir eine Notiz geschrieben.',
     feedback: 'Feedback von einem Spieler', feedbackBody: '{name} hat den Trainern geschrieben.',
@@ -17,6 +19,7 @@ const TXT = {
     iqWeek: 'Fußball-IQ-Liga', iqWeekBody: 'Sieger letzte Woche: {name} ({points} Punkte). Die neue Woche läuft!', iqWeekWin: 'Du hast letzte Woche gewonnen ({points} Punkte)! Die neue Woche läuft.', tipRemind: 'Schon getippt?', tipRemindBody: '{event} · {when}. Dein Tipp fehlt noch.', tipPts: 'Dein Tipp {tip}: +{pts} Punkte.', tipZero: 'Dein Tipp {tip}: diesmal keine Punkte.', tipWeek: 'Tippspiel', tipWeekBody: 'Bester Tipper letzte Woche: {name} ({points} Punkte).', tipWeekWin: 'Du warst letzte Woche der beste Tipper ({points} Punkte)!', task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
   },
   en: {
+    goalUs: 'GOAL for TTSC! {score}', goalThem: 'Goal against · {score}', goalBody: "{min}th minute", 
     newEvent: 'New event', newEvents: '{n} new events', training: 'Training', match: 'Match', event: 'Event',
     coachNote: 'New note from your coach', coachNoteBody: '{name} wrote you a note.',
     feedback: 'Feedback from a player', feedbackBody: '{name} wrote to the coaches.',
@@ -24,6 +27,7 @@ const TXT = {
     iqWeek: 'Football IQ league', iqWeekBody: 'Last week\'s winner: {name} ({points} points). A new week has started!', iqWeekWin: 'You won last week ({points} points)! A new week has started.', tipRemind: 'Made your prediction?', tipRemindBody: '{event} · {when}. Your score prediction is missing.', tipPts: 'Your tip {tip}: +{pts} points.', tipZero: 'Your tip {tip}: no points this time.', tipWeek: 'Prediction game', tipWeekBody: "Last week's best predictor: {name} ({points} points).", tipWeekWin: 'You were the best predictor last week ({points} points)!', task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
   },
   fr: {
+    goalUs: 'BUT pour TTSC ! {score}', goalThem: 'But encaissé · {score}', goalBody: "{min}e minute", 
     newEvent: 'Nouvel événement', newEvents: '{n} nouveaux événements', training: 'Entraînement', match: 'Match', event: 'Événement',
     coachNote: 'Nouvelle note de ton entraîneur', coachNoteBody: '{name} t’a écrit une note.',
     feedback: 'Retour d’un joueur', feedbackBody: '{name} a écrit aux entraîneurs.',
@@ -68,6 +72,28 @@ export function tipPoints(t, e) {
   const d = t.us - t.them, r = e.result_us - e.result_them;
   return (t.us === e.result_us && t.them === e.result_them ? 4 : d === r ? 3 : Math.sign(d) === Math.sign(r) ? 2 : 0) * (t.joker ? 2 : 1);
 }
+// fussball.de live ticker (JSON from ajax.liveticker) -> our live state. Score is home:guest there.
+// Goals come from score changes between events (covers penalties and own goals); final only with the second-half end event,
+// because tickers are sometimes left unfinished.
+const localIso = s => s ? s.replace(/^(\d\d)\.(\d\d)\.(\d{4}) (\d\d:\d\d:\d\d)$/, '$3-$2-$1T$4') : null;
+export function parseTicker(j, home) {
+  if (!j || !Array.isArray(j.events)) return null;
+  const ev = [...j.events].sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')) || (a.minute || 0) - (b.minute || 0));
+  const sc = x => { const m = /^(\d+):(\d+)$/.exec(String(x || '')); return m ? [+m[1], +m[2]] : null; };
+  const side = ([h, g]) => home ? { us: h, them: g } : { us: g, them: h };
+  const has = (t, sec) => ev.some(e => e.type_id === t && e.section_type_id === sec);
+  const goals = []; let prev = [0, 0];
+  for (const e of ev) {
+    const s = sc(e.score); if (!s) continue;
+    if (s[0] + s[1] > prev[0] + prev[1]) { const homeScored = s[0] > prev[0]; goals.push({ min: e.minute || 0, mine: homeScored === home, ...side(s) }); }
+    prev = s;
+  }
+  const now = sc(j.score) || prev;
+  const phase = has(29, 3) ? 'end' : has(28, 3) || j.actualKickoffSecondHalf ? '2' : has(29, 2) ? 'ht' : has(28, 2) || j.actualKickoffFirstHalf ? '1' : 'pre';
+  return { ...side(now), phase, k1: localIso(j.actualKickoffFirstHalf), k2: localIso(j.actualKickoffSecondHalf), goals, final: phase === 'end' };
+}
+const scoreLine = (e, us, them) => e.home ? `TTSC ${us}:${them} ${e.opponent}` : `${e.opponent} ${them}:${us} TTSC`;
+
 export function plan({ type, rows = [], profiles, events = [], rsvps = [], today, raters = [], tips = [] }) {
   const byId = Object.fromEntries(profiles.map(p => [p.id, p]));
   const out = [];
@@ -134,6 +160,11 @@ export function plan({ type, rows = [], profiles, events = [], rsvps = [], today
   if (type === 'tipweek') for (const w of rows)
     for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
       push(p, tx(p.lang, 'tipWeek'), tx(p.lang, p.id === w.player_id ? 'tipWeekWin' : 'tipWeekBody', { name: w.name, points: w.points }), '#/tips', 'tip-week');
+
+  // live goals: the whole club (team and members); one notification per match, each goal replaces the last
+  if (type === 'goal') for (const { event: e, goal: g } of rows)
+    for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
+      push(p, tx(p.lang, g.mine ? 'goalUs' : 'goalThem', { score: scoreLine(e, g.us, g.them) }), tx(p.lang, 'goalBody', { min: g.min }), '#/ev/' + e.id, 'live-' + e.id);
 
   // test from the database workflow: only the admins
   if (type === 'test') for (const p of profiles.filter(x => x.role === 'admin'))

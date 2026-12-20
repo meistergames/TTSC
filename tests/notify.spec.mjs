@@ -1,5 +1,5 @@
 // Who gets which push notification (supabase/functions/notify/logic.js). Run: npm run test:notify
-import { plan } from '../supabase/functions/notify/logic.js';
+import { plan, parseTicker } from '../supabase/functions/notify/logic.js';
 
 const errors = [];
 const check = (c, m) => { if (!c) errors.push('FAIL: ' + m); };
@@ -71,6 +71,25 @@ r = plan({ type: 'rate', rows: [{ id: 'm1', type: 'match', opponent: 'SV Test', 
 check(to(r) === 'p1,p2' && r.find(x => x.to === 'p1').body.includes('+4') && !r.find(x => x.to === 'p2').body.includes('+'), 'result push: tip points for the tipper, rating prompt for who has not rated');
 r = plan({ type: 'tipremind', rows: [{ id: 'm2', type: 'match', opponent: 'SV Test', date: '2027-03-13', time: '15:00' }], profiles: P, tips: [{ user_id: 'p1', event_id: 'm2' }] });
 check(!r.some(x => x.to === 'p1') && r.some(x => x.to === 'p2') && r.every(x => x.url === '#/tips'), 'tip reminder only to who has not tipped');
+
+// live ticker (shape as on fussball.de; score is home:guest; goals read from score changes)
+const ev = (type_id, section_type_id, minute, score, ts) => ({ type_id, section_type_id, minute, score, timestamp: '2026-11-22T' + ts + '.000+0000' });
+const T = { score: '2:1', actualKickoffFirstHalf: '22.11.2026 13:19:08', actualKickoffSecondHalf: '22.11.2026 14:24:54', home_team: { id: 'h' },
+  events: [ev(1, 3, 54, '2:1', '13:33:33'), ev(28, 3, 46, '1:1', '13:24:59'), ev(29, 2, 47, '1:1', '13:05:38'), ev(1, 2, 41, '1:1', '12:59:34'), ev(1, 2, 16, '0:1', '12:34:39'), ev(28, 2, 1, '0:0', '12:19:13')] };
+let L = parseTicker(T, true);
+check(L.us === 2 && L.them === 1 && L.phase === '2' && !L.final && L.k1 === '2026-11-22T13:19:08', 'home match: score, second half, kick-off time');
+check(L.goals.length === 3 && !L.goals[0].mine && L.goals[1].mine && L.goals[2].mine && L.goals[2].min === 54, 'goals with minute and side');
+L = parseTicker(T, false);
+check(L.us === 1 && L.them === 2 && !L.goals[0].mine === false, 'away match: score turned round');
+L = parseTicker({ ...T, score: '2:1', events: [ev(29, 3, 92, '2:1', '14:20:00'), ...T.events] }, true);
+check(L.final && L.phase === 'end', 'final only with the second-half end');
+L = parseTicker({ score: '0:0', actualKickoffFirstHalf: '08.11.2026 14:10:51', events: [ev(28, 2, 1, '0:0', '13:10:51')] }, true);
+check(L.phase === '1' && !L.final, 'an unfinished ticker never gives a result');
+check(parseTicker(null, true) === null && parseTicker({ events: [] }, true).phase === 'pre', 'empty ticker');
+r = plan({ type: 'goal', rows: [{ event: { id: 'm1', opponent: 'SV Test', home: true }, goal: { min: 54, mine: true, us: 2, them: 1 } }], profiles: P });
+check(r.length >= 2 && r.every(x => x.tag === 'live-m1' && x.url === '#/ev/m1') && r.some(x => x.title.includes('TTSC 2:1 SV Test')), 'goal push to the whole club');
+r = plan({ type: 'goal', rows: [{ event: { id: 'm1', opponent: 'SV Test', home: false }, goal: { min: 70, mine: false, us: 0, them: 1 } }], profiles: P });
+check(r.some(x => x.title.includes('SV Test 1:0 TTSC')), 'away goal against: score line from the home side');
 
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');

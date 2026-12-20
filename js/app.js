@@ -220,7 +220,7 @@ function viewDemoLogin() {
 // ---------- home ----------
 function viewHome(_, u) {
   const next = S.upcoming()[0], b = badges(u);
-  let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${next ? eventCard(next, u, true, true) : ''}</section>`;
+  let html = `<section class="band"><h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1>${S.liveMatches().map(liveCard).join('')}${next ? eventCard(next, u, true, true) : ''}</section>`;
   // modules first, as one block of four per row; staff modules have a grey icon
   const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
   const tipDue = S.tipMatches().find(e => S.tipOpen(e) && !S.myTip(e.id) && e.date <= addDaysIso(7));
@@ -238,6 +238,15 @@ function viewHome(_, u) {
   html += installCard();
   html += pushCard(true);
   return html;
+}
+
+// live score from the fussball.de ticker: home team on the left, minute or phase, goals
+function liveCard(e, full = false) {
+  const l = e.live, min = S.liveMinute(l), [hn, an, hs, as] = e.home ? ['TTSC', esc(e.opponent), l.us, l.them] : [esc(e.opponent), 'TTSC', l.them, l.us];
+  const st = l.phase === 'ht' ? t('live_ht') : l.phase === 'end' ? t('live_end') : `${min}'`;
+  const goals = full && l.goals?.length ? `<div class="live-goals">${l.goals.map(g => `<span class="${g.mine ? 'us' : ''}">${g.min}' · ${e.home ? `${g.us}:${g.them}` : `${g.them}:${g.us}`}</span>`).join('')}</div>` : '';
+  return `<a class="card live ${l.phase === 'end' ? 'over' : ''}" href="#/ev/${e.id}"><div class="live-h"><span class="live-tag">${l.phase === 'end' ? '' : '<i></i>'}${l.phase === 'end' ? t('live_end') : t('live_now')}</span><small>${st === t('live_end') ? '' : st}</small></div>
+    <div class="live-s"><span>${hn}</span><b>${hs}:${as}</b><span>${an}</span></div>${goals}${full ? `<small class="muted">${t('live_src')}</small>` : ''}</a>`;
 }
 
 function eventCard(e, u, big = false, hero = false) {
@@ -457,6 +466,7 @@ function viewEvent(id, u) {
   const e = S.event(id); if (!e) return `<div class="card empty">–</div>`;
   const past = S.isPast(e), coach = S.isCoach(u);
   let html = eventCard(e, u, true);
+  if (e.live && e.live.phase !== 'pre') html += liveCard(e, true);
   if (e.note) html += `<div class="card small">${esc(e.note)}</div>`;
   html += rateBlock(e, u);
   if (past && e.type !== 'event' && S.isPlaying(u) && S.attended(e.id, u.id)) {

@@ -1,7 +1,7 @@
 // Edge function "notify": called by database triggers (supabase/push.sql) and the daily reminder.
 // Works out who should get what (logic.js) and sends Web Push messages to their phones.
 import webpush from 'npm:web-push@3.6.7';
-import { plan } from './logic.js';
+import { plan, parseTicker } from './logic.js';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -15,7 +15,32 @@ const db = async (path: string, init: RequestInit = {}) => {
 
 Deno.serve(async (req) => {
   if (req.headers.get('x-hook-secret') !== Deno.env.get('HOOK_SECRET')) return new Response('forbidden', { status: 403 });
-  const { type, rows = [] } = await req.json();
+  let { type, rows = [] } = await req.json();
+  // live: the database sends the TTSC matches running now; read each fussball.de ticker, store score and phase,
+  // put in the result at the final whistle (that starts the rating / prediction push), notify the newest goal
+  if (type === 'live') {
+    const goals: unknown[] = []; let updated = 0;
+    for (const e of rows) {
+      let j = null;
+      try {
+        const t = await (await fetch(`https://www.fussball.de/ajax.liveticker/-/spiel/${e.fb_id}`, { headers: { 'User-Agent': 'Mozilla/5.0 (TTSC Buchen team app; info@ttscbuchen.de)' } })).text();
+        j = t.trim() ? JSON.parse(t) : null;
+      } catch (_) { continue; }
+      const live = parseTicker(j, !!e.home);
+      if (!live || live.phase === 'pre') continue;
+      const old = e.live || {}, { at: _a, ...oldCore } = old;
+      const patch: Record<string, unknown> = {};
+      if (JSON.stringify(oldCore) !== JSON.stringify(live)) patch.live = { ...live, at: new Date().toISOString() };
+      if (live.final && e.result_us == null) { patch.result_us = live.us; patch.result_them = live.them; }
+      if (!Object.keys(patch).length) continue;
+      await db(`events?id=eq.${e.id}`, { method: 'PATCH', body: JSON.stringify(patch), headers: { Prefer: 'return=minimal' } });
+      updated++;
+      if (live.goals.length > (old.goals || []).length) goals.push({ event: e, goal: live.goals[live.goals.length - 1] });
+    }
+    console.log('live', rows.length, 'matches,', updated, 'updated,', goals.length, 'goal pushes');
+    if (!goals.length) return Response.json({ updated });
+    type = 'goal'; rows = goals;
+  }
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
   const profiles = await db('profiles?select=id,name,role,plays,lang');
   const extra = type === 'reminders'

@@ -128,3 +128,29 @@ do $$ begin
   create extension if not exists pg_cron;
   perform cron.schedule('ttsc-reminders', '0 16 * * *', 'select public.notify_reminders()');  -- 17:00 in Buchen (winter), 18:00 (summer)
 exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
+
+-- live score: every 2 minutes while a TTSC match with a fussball.de id runs (10 min before kick-off to 2 h 40 after),
+-- the notify function reads the fussball.de ticker. Nothing is called when no match is on.
+create or replace function public.notify_live() returns void
+language plpgsql security definer set search_path = public as $$
+declare url text; secret text; rows jsonb;
+begin
+  select jsonb_agg(jsonb_build_object('id', e.id, 'fb_id', e.fb_id, 'home', e.home, 'opponent', e.opponent, 'live', e.live, 'result_us', e.result_us)) into rows
+    from events e where e.type = 'match' and e.fb_id is not null
+     and now() between public.kickoff(e) - interval '10 minutes' and public.kickoff(e) + interval '160 minutes'
+     and (e.result_us is null or coalesce(e.live->>'phase', '') <> 'end');
+  if rows is null then return; end if;
+  select value into url from private.app_secrets where key = 'function_url';
+  select value into secret from private.app_secrets where key = 'hook';
+  if url is null or secret is null then return; end if;
+  perform net.http_post(url := url, body := jsonb_build_object('type', 'live', 'rows', rows),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', secret), timeout_milliseconds := 20000);
+exception when others then
+  raise warning 'notify_live: %', sqlerrm;
+end $$;
+revoke execute on function public.notify_live() from public, anon, authenticated;
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('ttsc-live', '*/2 * * * *', 'select public.notify_live()');
+exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
+

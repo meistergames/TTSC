@@ -88,7 +88,7 @@ export function reload() {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
-    n.events = events.map(e => ({ id: e.id, type: e.type, title: e.title || '', opponent: e.opponent || '', home: !!e.home, date: e.date, time: hm(e.time), place: e.place || '', note: e.note || '', result: e.result_us == null ? null : { us: e.result_us, them: e.result_them } }));
+    n.events = events.map(e => ({ id: e.id, type: e.type, title: e.title || '', opponent: e.opponent || '', home: !!e.home, date: e.date, time: hm(e.time), place: e.place || '', note: e.note || '', result: e.result_us == null ? null : { us: e.result_us, them: e.result_them }, live: e.live || null }));
     rsvps.forEach(r => { (n.rsvp[r.event_id] ||= {})[r.player_id] = { s: r.status, reason: r.reason || '', text: r.text || '', at: r.updated_at }; });
     att.forEach(a => { (n.attendance[a.event_id] ||= {})[a.player_id] = a.present; });
     mstats.forEach(m => { (n.stats[m.event_id] ||= {})[m.player_id] = { min: m.minutes, g: m.goals, a: m.assists, y: m.yellow, r: m.red }; });
@@ -382,6 +382,15 @@ export function iqLeague(offset = 0) {
   // my own results of this week are always up to date, also right after a game
   if (mode === 'server' && u && offset === 0) { const mine = boardFrom(gamesOf(u.id), from)[0]; rows = rows.filter(r => r.pid !== u.id); if (mine) rows.push({ ...mine, name: u.name }); }
   return rows.sort((a, b) => b.points - a.points || a.plays - b.plays);
+}
+
+// ---------- live score (fussball.de ticker, written by the server) ----------
+// running, or finished in the last two hours
+export const liveMatches = () => db.events.filter(e => e.type === 'match' && e.live && e.live.phase !== 'pre' &&
+  (e.live.phase !== 'end' || Date.now() - new Date(e.live.at || 0).getTime() < 2 * 3600e3));
+export function liveMinute(l, now = Date.now()) {
+  const m = (k, base, cap) => { if (!k) return null; const x = base + Math.floor((now - new Date(k).getTime()) / 60000); return x > cap ? cap + '+' : String(Math.max(base, x)); };
+  return l.phase === '1' ? m(l.k1, 1, 45) : l.phase === '2' ? m(l.k2, 46, 90) : null;
 }
 
 // ---------- score prediction game ----------

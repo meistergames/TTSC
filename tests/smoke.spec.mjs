@@ -71,6 +71,18 @@ for (const h of ['players', 'members', 'building']) check(await locked(h), 'play
 // the coach's running task: the player enters his kilometres
 check(tl.includes('#/tasks'), 'player has the tasks tile');
 await go('games'); check(await page.locator('.league .row').count() >= 1, 'football-IQ league on the games screen');
+// live score: a running match (as the server writes it from the fussball.de ticker) shows on home and the match page
+const liveId = await page.evaluate(async () => {
+  const S = await import(new URL('js/store.js', location.href).href);
+  const e = S.data().events.find(x => x.type === 'match' && !x.result);
+  e.live = { us: 2, them: 1, phase: '2', k1: null, k2: new Date(Date.now() - 20 * 60000).toISOString(), goals: [{ min: 16, mine: false, us: 0, them: 1 }, { min: 41, mine: true, us: 1, them: 1 }, { min: 54, mine: true, us: 2, them: 1 }], final: false, at: new Date().toISOString() };
+  return e.id;
+});
+await go('ev/' + liveId); await go('');
+check((await page.locator('.band .card.live').innerText()).match(/\b(6[4-7])'/), 'live score with minute on home');
+await shot('05l-live');
+await go('ev/' + liveId); check(await page.locator('.card.live .live-goals span').count() === 3, 'match page lists the goals');
+await page.evaluate(async id => { const S = await import(new URL('js/store.js', location.href).href); delete S.data().events.find(x => x.id === id).live; }, liveId);
 // prediction game: tip the next match (hidden others), see the table, answer a bonus question
 check(tl.includes('#/tips'), 'player has the predictions tile');
 await go('tips'); check(await page.locator('.card.tip:not(.done)').count() >= 1, 'an open match to tip');
