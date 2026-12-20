@@ -7,28 +7,28 @@ const TXT = {
     coachNote: 'Antrenöründen yeni not', coachNoteBody: '{name} sana bir not yazdı.',
     feedback: 'Oyuncudan geri bildirim', feedbackBody: '{name} antrenörlere yazdı.',
     remind: 'Cevabın bekleniyor', remindBody: '{event} · {when}. Geliyor musun?', board: 'Yönetim',
-    rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
+    task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
   },
   de: {
     newEvent: 'Neuer Termin', newEvents: '{n} neue Termine', training: 'Training', match: 'Spiel', event: 'Termin',
     coachNote: 'Neue Notiz von deinem Trainer', coachNoteBody: '{name} hat dir eine Notiz geschrieben.',
     feedback: 'Feedback von einem Spieler', feedbackBody: '{name} hat den Trainern geschrieben.',
     remind: 'Deine Antwort fehlt', remindBody: '{event} · {when}. Bist du dabei?', board: 'Vorstand',
-    rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
+    task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
   },
   en: {
     newEvent: 'New event', newEvents: '{n} new events', training: 'Training', match: 'Match', event: 'Event',
     coachNote: 'New note from your coach', coachNoteBody: '{name} wrote you a note.',
     feedback: 'Feedback from a player', feedbackBody: '{name} wrote to the coaches.',
     remind: 'Your answer is missing', remindBody: '{event} · {when}. Are you in?', board: 'Board',
-    rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
+    task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
   },
   fr: {
     newEvent: 'Nouvel événement', newEvents: '{n} nouveaux événements', training: 'Entraînement', match: 'Match', event: 'Événement',
     coachNote: 'Nouvelle note de ton entraîneur', coachNoteBody: '{name} t’a écrit une note.',
     feedback: 'Retour d’un joueur', feedbackBody: '{name} a écrit aux entraîneurs.',
     remind: 'Ta réponse manque', remindBody: '{event} · {when}. Tu viens ?', board: 'Comité',
-    rate: 'Fin du match : {score}', rateBody: 'Note les joueurs – tes votes désignent le joueur du match.',
+    task: 'Nouvelle tâche : {title}', taskBody: 'Ton entraîneur t’a donné une tâche.', rate: 'Fin du match : {score}', rateBody: 'Note les joueurs – tes votes désignent le joueur du match.',
   },
 };
 const LOC = { tr: 'tr-TR', de: 'de-DE', en: 'en-GB', fr: 'fr-FR' };
@@ -53,7 +53,7 @@ function title(e, lang) {
 
 /**
  * @param {object} a
- * @param {'messages'|'events'|'notes'|'reminders'|'rate'} a.type
+ * @param {'messages'|'events'|'notes'|'reminders'|'rate'|'tasks'} a.type
  * @param {object[]} [a.rows]    new rows (for messages/events/notes)
  * @param {object[]} a.profiles  {id, name, role, plays, lang}
  * @param {object[]} [a.events]  upcoming events (reminders)
@@ -98,6 +98,11 @@ export function plan({ type, rows = [], profiles, events = [], rsvps = [], today
         push(p, tx(p.lang, 'feedback'), tx(p.lang, 'feedbackBody', { name: from?.name || '' }), '#/msg/notes', 'feedback');
     }
   }
+
+  // a new task from the coach: to the players it is for (everyone who plays, or the chosen ones)
+  if (type === 'tasks') for (const k of rows)
+    for (const p of profiles.filter(isPlaying)) if (p.id !== k.created_by && (!k.players || k.players.includes(p.id)))
+      push(p, tx(p.lang, 'task', { title: k.title }), k.body ? String(k.body).slice(0, 80) : tx(p.lang, 'taskBody'), '#/tasks', 'task-' + k.id);
 
   // the score is in: everyone in the club who has not rated the players yet (turned-off notifications: their choice)
   if (type === 'rate') for (const e of rows) {

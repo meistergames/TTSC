@@ -249,6 +249,22 @@ try {
     check(!(await rate(stTok, pid0, 5)).ok, 'no rating after the vote closed');
   }
 
+  // coach's tasks: coach gives them; a player sees only his own and answers; a club member sees none
+  {
+    const post = (tok, tbl, body) => fetch(url + 'rest/v1/' + tbl, { method: 'POST', headers: { ...H(tok), Prefer: 'return=representation' }, body: JSON.stringify(body) });
+    const get = async (tok, q) => (await (await fetch(url + 'rest/v1/' + q, { headers: H(tok) })).json());
+    const other = psql(`select id from profiles where (role = 'player' or plays) and id <> '${pid0}' order by name limit 1`);
+    const all = await post(cTok, 'tasks', { title: 'Lauf 15 km', target: 15, unit: 'km' }), mine = all.ok ? (await all.json())[0] : null;
+    const only = await post(cTok, 'tasks', { title: 'Nur einer', players: [other] });
+    check(!!mine && only.ok, 'coach gives tasks');
+    check(!(await post(pTok, 'tasks', { title: 'x' })).ok, 'a player cannot give tasks');
+    const seen = await get(pTok, 'tasks?select=title');
+    check(seen.some(k => k.title === 'Lauf 15 km') && !seen.some(k => k.title === 'Nur einer'), 'player sees his own tasks only');
+    check((await post(pTok, 'task_done', { task_id: mine.id, player_id: pid0, amount: 16 })).ok, 'player answers his task');
+    check((await get(stTok, 'tasks?select=id')).length === 0 && !(await post(stTok, 'task_done', { task_id: mine.id, player_id: JSON.parse(Buffer.from(stTok.split('.')[1], 'base64url')).sub, amount: 1 })).ok, 'club member sees and answers no tasks');
+    check((await get(cTok, `task_done?select=amount&task_id=eq.${mine.id}`)).length === 1 && (await get(stTok, 'task_done?select=amount')).length === 0, 'coach sees the answers');
+  }
+
   // import link (board): loads season stats; a player is refused
   {
     const payload = Buffer.from(JSON.stringify({ kind: 'season_stats', season: '2026/27', source: 'https://www.fussball.de', rows: [['Link Spieler', 3, 210, 1], ['Zweiter Spieler', 1, 45, 0]] })).toString('base64url');

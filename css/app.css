@@ -358,3 +358,12 @@ body.playing .toast { z-index: 50; }
 .rate-list .row { gap: 10px; } .rate-list .num { width: 24px; text-align: center; font-weight: 700; color: var(--muted); }
 .rate-sel { min-width: 64px; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--sunk); font-size: 16px; font-weight: 700; }
 .rate-due .notice-ic { color: #B07A00; background: #FFF4D6; }
+/* coach's tasks */
+.card.task .task-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .card.task .task-h b { font: 700 19px/1.1 'Barlow Condensed', sans-serif; }
+.card.task.done { opacity: .75; } .card.task p { margin: 6px 0 0; }
+.task-btns { display: flex; gap: 8px; margin-top: 10px; } .task-btns .btn { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--warn-soft); color: var(--warn); } .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill .i { width: 14px; height: 14px; }
+.bar { height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; margin-top: 10px; } .bar i { display: block; height: 100%; background: var(--ok); border-radius: 4px; }
+.task-prog { font-size: 13px; color: var(--muted); margin-right: 4px; } .task-prog b { font: 700 18px 'Barlow Condensed', sans-serif; color: var(--ink); }
+.ok-t { color: var(--ok); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pick { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; } .pick .chip { display: inline-flex; align-items: center; gap: 6px; }

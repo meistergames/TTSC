@@ -30,6 +30,8 @@ drop trigger if exists events_notify on public.events;
 create trigger events_notify after insert on public.events referencing new table as new_rows for each statement execute function public.notify_hook();
 drop trigger if exists notes_notify on public.notes;
 create trigger notes_notify after insert on public.notes referencing new table as new_rows for each statement execute function public.notify_hook();
+drop trigger if exists tasks_notify on public.tasks;
+create trigger tasks_notify after insert on public.tasks referencing new table as new_rows for each statement execute function public.notify_hook();
 
 -- the score of a match is in (fussball.de import or typed in): ask everyone who has not rated yet
 create or replace function public.notify_rate() returns trigger

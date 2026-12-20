@@ -81,7 +81,8 @@ export function reload() {
     q('members', 'select=*'), q('fees'), q('bookings'), q('repairs'), q('invites'), qNew('season_stats', 'select=*&order=apps.desc,minutes.desc'), qNew('app_config'),
     qNew('game_results', 'select=*&order=created_at.desc&limit=3000'), qNew('game_plays', 'select=*&order=at.desc&limit=5000'),
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum]) => {
+    qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -100,6 +101,8 @@ export function reload() {
     n.plays = plays.map(p => ({ pid: p.player_id, game: p.game, at: p.at }));
     n.ratings = ratings.map(r => ({ eid: r.event_id, rater: r.rater_id, pid: r.player_id, r: r.rating }));
     n.rateSum = Array.isArray(rateSum) ? rateSum : [];
+    n.tasks = tasks.map(k => ({ id: k.id, title: k.title, body: k.body || '', unit: k.unit || '', target: k.target != null ? +k.target : null, due: k.due, players: k.players, by: k.created_by, at: k.created_at }));
+    n.taskDone = taskDone.map(d => ({ tid: d.task_id, pid: d.player_id, amount: d.amount != null ? +d.amount : null, note: d.note || '', at: d.done_at }));
     n.invites = invites;
     n.season = season;
     n.config = Object.fromEntries(config.map(c => [c.key, c.value]));
@@ -150,7 +153,8 @@ const PERMS = {
   cal: ROLES, msg: TEAM, stats: ROLES, games: ROLES, club: ROLES,
   players: ['coach', 'board', 'admin'], members: ['board', 'admin'], building: ['board', 'admin'],
 };
-export const can = (u, mod) => !!u && (PERMS[mod] || []).includes(u.role);
+// tasks: everyone who plays, the coaches and the admin
+export const can = (u, mod) => !!u && (mod === 'tasks' ? isPlaying(u) || u.role === 'coach' || u.role === 'admin' : (PERMS[mod] || []).includes(u.role));
 // chat channels: the team chat is for everyone, the board chat only for the board
 export const channels = u => isBoard(u) ? ['team', 'board'] : ['team'];
 // private notes (coach <-> player) are never visible to the board
@@ -347,6 +351,40 @@ export function addGameResult(m) {
   return x;
 }
 export const gamesOf = pid => (db.games || []).filter(g => g.pid === pid);
+
+// ---------- coach's tasks ----------
+// for a player: his tasks, open ones first; for coaches and the admin: all tasks
+export function tasksFor(u) {
+  const all = (db.tasks || []).slice().sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  if (u.role === 'coach' || u.role === 'admin') return all;
+  return all.filter(k => !k.players || k.players.includes(u.id));
+}
+export const task = id => (db.tasks || []).find(k => k.id === id);
+export const taskAnswer = (tid, pid) => (db.taskDone || []).find(d => d.tid === tid && d.pid === pid) || null;
+export const taskPlayers = k => players().filter(p => !k.players || k.players.includes(p.id));
+// done: no target → answered at all; with a target → amount reached
+export const taskDoneBy = (k, pid) => { const a = taskAnswer(k.id, pid); return !!a && (k.target == null || (a.amount || 0) >= k.target); };
+export const openTasks = u => isPlaying(u) ? tasksFor(u).filter(k => !taskDoneBy(k, u.id) && (!k.due || k.due >= TODAY())) : [];
+export function saveTask(k) {
+  const row = { title: k.title, body: k.body || null, unit: k.unit || null, target: k.target || null, due: k.due || null, players: k.players && k.players.length ? k.players : null };
+  if (mode === 'demo') { (db.tasks ||= []).unshift({ ...row, id: 'k' + Date.now(), unit: row.unit || '', body: row.body || '', by: db.session.userId, at: new Date().toISOString() }); persist(); return; }
+  W(() => R.insert('tasks', { ...row, created_by: db.session.userId }));
+}
+export function deleteTask(id) {
+  db.tasks = (db.tasks || []).filter(k => k.id !== id); db.taskDone = (db.taskDone || []).filter(d => d.tid !== id); persist();
+  W(() => R.remove('tasks', 'id=eq.' + id));
+}
+export function answerTask(tid, amount, note) {
+  const pid = db.session.userId;
+  db.taskDone = (db.taskDone || []).filter(d => !(d.tid === tid && d.pid === pid));
+  db.taskDone.push({ tid, pid, amount, note: note || '', at: new Date().toISOString() }); persist();
+  W(() => R.upsert('task_done', [{ task_id: tid, player_id: pid, amount, note: note || null, done_at: new Date().toISOString() }], 'task_id,player_id'));
+}
+export function undoTask(tid) {
+  const pid = db.session.userId;
+  db.taskDone = (db.taskDone || []).filter(d => !(d.tid === tid && d.pid === pid)); persist();
+  W(() => R.remove('task_done', `task_id=eq.${tid}&player_id=eq.${pid}`));
+}
 
 // ---------- player ratings after a match ----------
 // Everyone in the club rates the players who played (1–10). Open from shortly after the final whistle
@@ -667,5 +705,12 @@ function seed() {
         ratings.push({ eid: e.id, rater: rater.id, pid, r: Math.max(1, Math.min(10, Math.round(5 + s.g * 1.5 + s.a * 0.8 - s.y * 0.5 + (s.min > 60 ? 0.5 : 0) + (R() * 3 - 1.5)))) }); });
     });
   });
-  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, seen: {} };
+  // the coach's tasks (invented): one for everyone with a target, one for a single player
+  const tCoach = users.find(u => u.role === 'coach'), tPl = users.filter(u => u.role === 'player'), in5 = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+  const tasks = [
+    { id: 'k1', title: 'Kış koşusu', body: 'Bu hafta toplam 15 km koş.', unit: 'km', target: 15, due: in5, players: null, by: tCoach.id, at: new Date().toISOString() },
+    { id: 'k2', title: 'Video izle', body: 'Son maçın ilk yarısını izle, iki pozisyonunu not al.', unit: '', target: null, due: null, players: [tPl[0].id], by: tCoach.id, at: new Date().toISOString() },
+  ];
+  const taskDone = tPl.slice(1, 6).map((p, i) => ({ tid: 'k1', pid: p.id, amount: [15, 9, 21, 4, 12][i], note: '', at: new Date().toISOString() }));
+  return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, seen: {} };
 }

@@ -54,5 +54,11 @@ r = plan({ type: 'rate', rows: [{ id: 'm1', type: 'match', opponent: 'SV Test', 
 check(to(r) === 'a,c,d,m,p2', 'rate goes to all who have not rated yet');
 check(r.find(x => x.to === 'p2').title === 'Maç bitti: TTSC 3:1 SV Test' && r.find(x => x.to === 'm').url === '#/ev/m1', 'rate text and link');
 
+// a task for everyone who plays, and one for a single player
+r = plan({ type: 'tasks', rows: [{ id: 't1', title: '15 km laufen', created_by: 'c', players: null }], profiles: P });
+check(to(r) === to(plan({ type: 'tasks', rows: [{ id: 't0', title: 'x', created_by: 'zz', players: null }], profiles: P }).filter(x => x.to !== 'c')) && r.every(x => x.url === '#/tasks'), 'task to every player, not to the coach who made it');
+r = plan({ type: 'tasks', rows: [{ id: 't2', title: 'Video', created_by: 'c', players: ['p2'] }], profiles: P });
+check(to(r) === 'p2', 'task only to the chosen player');
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');

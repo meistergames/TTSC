@@ -399,4 +399,40 @@ language sql stable security definer set search_path = public as $$
 revoke execute on function public.rating_summary() from anon;
 revoke execute on function public.rating_candidates(uuid) from anon;
 
+-- ---------- coach's tasks ----------
+-- The coach (or admin) gives tasks to every player or to chosen ones, at any time: done/not done, or an amount
+-- towards a target (e.g. 15 km). A player sees only his own tasks and answers; coaches and the admin see all.
+create table if not exists public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (length(title) between 1 and 80),
+  body text check (length(body) <= 500),
+  unit text check (length(unit) <= 12),
+  target numeric check (target > 0),
+  due date,
+  players uuid[],                -- null = every player
+  created_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.task_done (
+  task_id uuid not null references public.tasks (id) on delete cascade,
+  player_id uuid not null references public.profiles (id) on delete cascade,
+  amount numeric check (amount >= 0),
+  note text check (length(note) <= 300),
+  done_at timestamptz not null default now(),
+  primary key (task_id, player_id)
+);
+alter table public.tasks enable row level security;
+alter table public.task_done enable row level security;
+drop policy if exists tasks_read on public.tasks;
+create policy tasks_read on public.tasks for select using (public.is_coach() or public.is_admin()
+  or (public.plays_football(auth.uid()) and (players is null or auth.uid() = any (players))));
+drop policy if exists tasks_write on public.tasks;
+create policy tasks_write on public.tasks for all using (public.is_coach() or public.is_admin()) with check (public.is_coach() or public.is_admin());
+drop policy if exists task_done_read on public.task_done;
+create policy task_done_read on public.task_done for select using (player_id = auth.uid() or public.is_coach() or public.is_admin());
+drop policy if exists task_done_own on public.task_done;
+create policy task_done_own on public.task_done for all using (player_id = auth.uid())
+  with check (player_id = auth.uid() and public.plays_football(auth.uid())
+    and exists (select 1 from public.tasks t where t.id = task_id and (t.players is null or auth.uid() = any (t.players))));
+
 notify pgrst, 'reload schema';

@@ -68,6 +68,11 @@ check(tl.includes('#/cal') && tl.includes('#/msg') && tl.includes('#/club') && !
 check((await page.locator('.grid').first().innerText()).includes('Kalender'), 'German UI');
 await shot('05-player-home');
 for (const h of ['players', 'members', 'building']) check(await locked(h), 'player locked out of ' + h);
+// the coach's running task: the player enters his kilometres
+check(tl.includes('#/tasks'), 'player has the tasks tile');
+await go('tasks'); check(await page.locator('[data-act="task-new"]').count() === 0, 'player cannot create tasks');
+await page.locator('[data-act="task-answer"]').first().click(); await page.fill('#ka', '16'); await page.click('#kaok'); await page.waitForTimeout(100);
+check((await page.locator('.card.task.done').count()) >= 1, 'task done once the target is reached');
 await go('msg/team'); await page.fill('#cm', 'Hallo Team!'); await page.press('#cm', 'Enter'); await page.waitForTimeout(80);
 check((await page.locator('.bub.mine').last().innerText()).includes('Hallo Team!'), 'chat message sent');
 await shot('06-team-chat');
@@ -157,6 +162,10 @@ await go('games'); check((await page.locator('[data-act="game-add"]').count()) =
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]'); await page.locator('.ev-match a.ev-main').first().click(); await page.waitForSelector('.card.motm', { timeout: 3000 }).catch(() => {});
 check(await page.locator('.card.motm').count() === 1 && (await page.locator('.view').innerText()).includes('Ø'), 'past match: player of the match and the ratings table for the admin');
 await shot('09-motm');
+// tasks: the admin gives everyone a task; the coach's demo task shows progress
+await go('tasks'); check(await page.locator('[data-act="task-new"]').count() === 1 && (await page.locator('.task-prog').count()) >= 2, 'admin sees tasks with progress');
+await page.click('[data-act="task-new"]'); await page.fill('#kt', 'Test görevi'); await page.fill('#kg', '10'); await page.fill('#ku', 'km'); await page.click('#kok'); await page.waitForTimeout(100);
+check((await page.locator('.view').innerText()).includes('Test görevi'), 'new task listed');
 await go('stats'); check((await page.locator('.view').innerText()).match(/Maçın oyuncusu|Spieler des Spiels/), 'season list of players of the match');
 await go('members');
 await page.selectOption('select[data-id="p16"]', 'coach'); await page.waitForTimeout(80);

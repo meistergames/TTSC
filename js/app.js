@@ -45,10 +45,11 @@ const ICONS = {
   players: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
   members: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.6M18 14.8c1.8.7 3 2.4 3.5 5.2',
   building: 'M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6',
+  tasks: 'M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M8.5 12l2 2 4-4M8.5 17.5h7',
   club: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 7l1.2 2.5 2.8.3-2 1.9.5 2.8L12 13.2 9.5 14.5l.5-2.8-2-1.9 2.8-.3z',
 };
 const MODS = [
-  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'stats', c: '#16834A' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
+  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'tasks', c: '#C8102E' }, { k: 'stats', c: '#16834A' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
   { k: 'players', c: '#17181C', staff: true }, { k: 'members', c: '#6A3FB5', staff: true }, { k: 'building', c: '#8A5A2B', staff: true },
 ];
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -120,18 +121,20 @@ function badges(u) {
   b.msg = S.channels(u).reduce((n, ch) => n + S.unreadChat(u, ch), 0) + (S.seesNotes(u) ? S.unreadNotes(u).length : 0);
   if (S.isPlaying(u)) b.cal = S.upcoming().filter(e => relDay(e.date) && !S.rsvp(e.id, u.id)).length;
   if (S.can(u, 'players')) b.players = S.coachAlerts().filter(a => a.level === 'warn').length;
+  if (S.isPlaying(u)) b.tasks = S.openTasks(u).length;
   if (S.can(u, 'building')) b.building = S.repairs().filter(r => r.status === 'open').length;
   if (S.can(u, 'members')) b.members = S.memberSummary().open + (S.isAdmin(u) ? S.pendingUsers().length : 0);
   return b;
 }
 
 // ---------- router ----------
-const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe };
-const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building' };
+const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask };
+const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks' };
 // The back arrow goes one level up, not to the previous screen: a match → calendar,
 // a player → player tracking (staff) or player stats, any module (and its tabs) → home.
 function parentOf({ r }, u) {
   if (r === 'ev') return 'cal';
+  if (r === 'task') return 'tasks';
   if (r === 'p') return S.can(u, 'players') ? 'players' : 'stats/players';
   return '';
 }
@@ -278,6 +281,73 @@ function viewCal(_, u) {
 }
 
 // ---------- event detail ----------
+// ---------- coach's tasks ----------
+// players: their tasks (open first) with "done" or an amount; coaches and admin: all tasks with progress, and new tasks
+const taskLine = k => [k.target != null ? `${t('task_target')} ${k.target} ${esc(k.unit)}` : '', k.due ? `${t('task_due')} ${fmtDate(k.due)}` : ''].filter(Boolean).join(' · ');
+function viewTasks(_, u) {
+  const staff = u.role === 'coach' || u.role === 'admin', list = S.tasksFor(u);
+  if (staff) {
+    return `<button class="btn primary block" data-act="task-new">${ic('pen')} ${t('task_new')}</button>
+      ${list.length ? `<section class="card list">${list.map(k => { const ps = S.taskPlayers(k), done = ps.filter(p => S.taskDoneBy(k, p.id)).length;
+        return `<a class="row" href="#/task/${k.id}"><span class="grow"><b>${esc(k.title)}</b><small>${k.players ? t('task_some', { n: ps.length }) : t('task_all')}${taskLine(k) ? ' · ' + taskLine(k) : ''}</small></span><span class="task-prog"><b>${done}</b>/${ps.length}</span><span class="chev">›</span></a>`; }).join('')}</section>`
+        : `<div class="card empty">${t('task_none_staff')}</div>`}`;
+  }
+  if (!list.length) return `<div class="card empty">${t('task_none')}</div>`;
+  const card = k => { const a = S.taskAnswer(k.id, u.id), ok = S.taskDoneBy(k, u.id), late = k.due && k.due < S.TODAY() && !ok;
+    return `<section class="card task ${ok ? 'done' : ''}"><div class="task-h"><b>${esc(k.title)}</b>${ok ? `<span class="pill ok">${ic('check')} ${t('task_done')}</span>` : late ? `<span class="pill">${t('task_late')}</span>` : ''}</div>
+      ${k.body ? `<p class="small">${esc(k.body)}</p>` : ''}${taskLine(k) ? `<p class="small muted">${taskLine(k)}</p>` : ''}
+      ${k.target != null && a ? `<div class="bar"><i style="width:${Math.min(100, Math.round((a.amount || 0) / k.target * 100))}%"></i></div><p class="small muted">${a.amount || 0} / ${k.target} ${esc(k.unit)}</p>` : ''}
+      ${a?.note ? `<p class="small muted">“${esc(a.note)}”</p>` : ''}
+      <div class="task-btns"><button class="btn ${ok ? '' : 'primary'}" data-act="task-answer" data-tid="${k.id}">${k.target != null ? `${ic('pen')} ${t('task_enter')}` : ok ? `${ic('pen')} ${t('task_change')}` : `${ic('check')} ${t('task_mark')}`}</button>
+      ${a ? `<button class="btn" data-act="task-undo" data-tid="${k.id}">${t('task_undo')}</button>` : ''}</div></section>`; };
+  const open = list.filter(k => !S.taskDoneBy(k, u.id)), done = list.filter(k => S.taskDoneBy(k, u.id));
+  return open.map(card).join('') + (done.length ? `<div class="sec-t">${t('task_done_list')}</div>${done.map(card).join('')}` : '');
+}
+function viewTask(id, u) {
+  const k = S.task(id); if (!k) return `<div class="card empty">–</div>`;
+  if (u.role !== 'coach' && u.role !== 'admin') { location.hash = '#/tasks'; return ''; }
+  const ps = S.taskPlayers(k), row = p => { const a = S.taskAnswer(k.id, p.id), ok = S.taskDoneBy(k, p.id);
+    return `<a class="row" href="#/p/${p.id}">${avatar(p, 'sm')}<span class="grow">${esc(p.name)}${a?.note ? `<small>“${esc(a.note)}”</small>` : ''}</span>${a ? (k.target != null ? `<b class="${ok ? 'ok-t' : ''}">${a.amount || 0}${k.unit ? ' ' + esc(k.unit) : ''}</b>` : `<span class="pill ok">${ic('check')}</span>`) : `<small class="muted">${t('task_open')}</small>`}</a>`; };
+  const sorted = ps.slice().sort((a, b) => ((S.taskAnswer(k.id, b.id)?.amount ?? (S.taskAnswer(k.id, b.id) ? 1 : -1)) - (S.taskAnswer(k.id, a.id)?.amount ?? (S.taskAnswer(k.id, a.id) ? 1 : -1))));
+  return `<h1>${esc(k.title)}</h1>${k.body ? `<p>${esc(k.body)}</p>` : ''}<p class="small muted">${k.players ? t('task_some', { n: ps.length }) : t('task_all')}${taskLine(k) ? ' · ' + taskLine(k) : ''}</p>
+    <section class="card list">${sorted.map(row).join('')}</section>
+    <button class="btn block danger-ghost" data-act="task-del" data-tid="${k.id}">${ic('x')} ${t('task_delete')}</button>`;
+}
+function taskNewSheet() {
+  const ps = S.players();
+  sheet(`<h3>${t('task_new')}</h3>
+    <label class="fld"><span>${t('task_title')}</span><input id="kt" maxlength="80" placeholder="${t('task_title_ph')}"></label>
+    <label class="fld"><span>${t('task_body')}</span><textarea id="kb" maxlength="500" rows="2"></textarea></label>
+    <div class="two"><label class="fld"><span>${t('task_target_f')}</span><input id="kg" type="number" min="0" step="any" inputmode="decimal" placeholder="15"></label>
+    <label class="fld"><span>${t('task_unit')}</span><input id="ku" maxlength="12" placeholder="km"></label></div>
+    <label class="fld"><span>${t('task_due_f')}</span><input id="kd" type="date"></label>
+    <label class="fld"><span>${t('task_for')}</span><select id="kw"><option value="all">${t('task_all')}</option><option value="some">${t('task_pick')}</option></select></label>
+    <div id="kp" class="pick" hidden>${ps.map(p => `<label class="chip"><input type="checkbox" value="${p.id}"> ${esc(p.name)}</label>`).join('')}</div>
+    ${btns('kok')}`, el => {
+    $('#kw', el).onchange = () => { $('#kp', el).hidden = $('#kw', el).value !== 'some'; };
+    $('#kok', el).onclick = () => {
+      const title = $('#kt', el).value.trim(), some = $('#kw', el).value === 'some', chosen = [...el.querySelectorAll('#kp input:checked')].map(i => i.value);
+      if (!title) { toast(t('task_need_title')); return; }
+      if (some && !chosen.length) { toast(t('task_need_player')); return; }
+      S.saveTask({ title, body: $('#kb', el).value.trim(), target: +$('#kg', el).value || null, unit: $('#ku', el).value.trim(), due: $('#kd', el).value || null, players: some ? chosen : null });
+      closeSheet(); toast(t('task_sent')); render();
+    };
+  });
+}
+function taskAnswerSheet(tid, u) {
+  const k = S.task(tid), a = S.taskAnswer(tid, u.id);
+  sheet(`<h3>${esc(k.title)}</h3>${k.body ? `<p class="small">${esc(k.body)}</p>` : ''}
+    ${k.target != null ? `<label class="fld"><span>${t('task_amount', { target: k.target, unit: k.unit })}</span><input id="ka" type="number" min="0" step="any" inputmode="decimal" value="${a?.amount ?? ''}"></label>` : ''}
+    <label class="fld"><span>${t('task_note')}</span><input id="kn" maxlength="300" value="${esc(a?.note || '')}"></label>
+    ${btns('kaok')}`, el => {
+    $('#kaok', el).onclick = () => {
+      const amount = k.target != null ? +$('#ka', el).value : null;
+      if (k.target != null && !(amount >= 0 && $('#ka', el).value !== '')) { toast(t('task_need_amount')); return; }
+      S.answerTask(tid, amount, $('#kn', el).value.trim()); closeSheet(); toast(t('task_saved')); render();
+    };
+  });
+}
+
 // player ratings: rate while open; once closed, player of the match for all, own average for the player,
 // the full table for coaches and the admin
 const localDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -966,6 +1036,11 @@ document.addEventListener('click', ev => {
     case 'match-report': matchSheet(b.dataset.eid); break;
     case 'score': scoreSheet(b.dataset.eid); break;
     case 'rate': rateSheet(b.dataset.eid); break;
+    case 'task-new': taskNewSheet(); break;
+    case 'task-answer': taskAnswerSheet(b.dataset.tid, S.me()); break;
+    case 'task-undo': S.undoTask(b.dataset.tid); render(); break;
+    // two taps: the first asks, the second deletes
+    case 'task-del': if (b.dataset.sure) { S.deleteTask(b.dataset.tid); location.hash = '#/tasks'; } else { b.dataset.sure = '1'; b.textContent = t('task_sure'); } break;
     case 'coach-note': coachNoteSheet(b.dataset.pid, u); break;
     case 'pick-note': pickPlayerSheet(u); break;
     case 'fb-coach': feedbackSheet(u); break;
