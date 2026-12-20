@@ -158,7 +158,7 @@ export const isTeam = u => !!u && TEAM.includes(u.role);
 
 // Who may open which module. The same rules are enforced on the server (supabase/schema.sql).
 const PERMS = {
-  cal: ROLES, msg: TEAM, stats: ROLES, games: ROLES, club: ROLES, tips: ROLES,
+  cal: ROLES, msg: TEAM, stats: ROLES, games: ROLES, club: ROLES, tips: ROLES, share: ROLES,
   players: ['coach', 'board', 'admin'], members: ['board', 'admin'], building: ['board', 'admin'],
 };
 // tasks: everyone who plays, the coaches and the admin

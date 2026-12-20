@@ -1,4 +1,4 @@
-import { t, setLang, getLang, locale, LANGS, TAGS, FB_TAGS, REASONS } from './i18n.js';
+import { t, T, setLang, getLang, locale, LANGS, TAGS, FB_TAGS, REASONS } from './i18n.js';
 import * as S from './store.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -47,10 +47,11 @@ const ICONS = {
   building: 'M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6',
   tasks: 'M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M8.5 12l2 2 4-4M8.5 17.5h7',
   tips: 'M4 6h16v12H4zM12 6v12M4 12h3M17 12h3M9.5 9.5l1 1M14.5 13.5l-1 1M8 3v3M16 3v3',
+  share: 'M4 5h16v14H4zM4 15l4.5-4.5 3.5 3.5 2.5-2.5L20 17M15.5 8.5h.01',
   club: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 7l1.2 2.5 2.8.3-2 1.9.5 2.8L12 13.2 9.5 14.5l.5-2.8-2-1.9 2.8-.3z',
 };
 const MODS = [
-  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'tasks', c: '#C8102E' }, { k: 'stats', c: '#16834A' }, { k: 'tips', c: '#C8102E' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
+  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'tasks', c: '#C8102E' }, { k: 'stats', c: '#16834A' }, { k: 'tips', c: '#C8102E' }, { k: 'share', c: '#7E0718' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
   { k: 'players', c: '#17181C', staff: true }, { k: 'members', c: '#6A3FB5', staff: true }, { k: 'building', c: '#8A5A2B', staff: true },
 ];
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -132,13 +133,14 @@ function badges(u) {
 }
 
 // ---------- router ----------
-const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips };
-const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips' };
+const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx };
+const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips', share: 'share', gfx: 'share' };
 // The back arrow goes one level up, not to the previous screen: a match → calendar,
 // a player → player tracking (staff) or player stats, any module (and its tabs) → home.
 function parentOf({ r }, u) {
   if (r === 'ev') return 'cal';
   if (r === 'task') return 'tasks';
+  if (r === 'gfx') return 'share';
   if (r === 'p') return S.can(u, 'players') ? 'players' : 'stats/players';
   return '';
 }
@@ -387,6 +389,100 @@ function bonusNewSheet() {
       closeSheet(); toast(t('tip_saved')); render();
     };
   });
+}
+
+// ---------- share module: graphics for Instagram, WhatsApp, anywhere ----------
+// Club graphics (matches, table, awards, player of the match) are for coach, board and admin;
+// everyone can make graphics of their own things (badge, season, tip, IQ). Texts on the graphics are German (club style).
+const DE = k => T.de[k] || k;
+const deDate = d => d.split('-').reverse().join('.');
+const num1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+const lineOf = e => e.result ? (e.home ? `TTSC ${e.result.us}:${e.result.them} ${e.opponent}` : `${e.opponent} ${e.result.them}:${e.result.us} TTSC`) : (e.home ? `TTSC – ${e.opponent}` : `${e.opponent} – TTSC`);
+const seasonLbl = () => { const f = S.awardSeason(); return `${f.slice(0, 4)}/${+f.slice(2, 4) + 1}`; };
+const oppLogos = {};
+const GFX_T = [
+  { k: 'pre', staff: 1, ic: 'flag',
+    items: () => S.upcoming().filter(e => e.type === 'match').slice(0, 6).map(e => ({ id: e.id, label: `${evTitle(e)} · ${fmtDate(e.date)}` })),
+    draw: (G, cv, id, o) => G.matchday(cv, S.event(id), { ...o, opp: oppLogos[id] }) },
+  { k: 'end', staff: 1, ic: 'ball',
+    items: () => S.pastEvents().filter(e => e.type === 'match' && e.result).slice(0, 10).map(e => ({ id: e.id, label: `${evTitle(e)} · ${e.result.us}:${e.result.them} · ${fmtDate(e.date)}` })),
+    draw: (G, cv, id, o) => G.endstand(cv, S.event(id), { ...o, opp: oppLogos[id], scorers: Object.entries(S.matchStats(id)).filter(([, x]) => x.g).map(([pid, x]) => ({ name: S.user(pid)?.name || '', g: x.g })).sort((a, b) => b.g - a.g) }) },
+  { k: 'motm', staff: 1, ic: 'star',
+    items: () => S.pastEvents().filter(e => e.type === 'match' && S.rateSummary(e.id)?.motm?.length).slice(0, 10).map(e => ({ id: e.id, label: `${evTitle(e)} · ${fmtDate(e.date)}` })),
+    draw: (G, cv, id, o) => { const e = S.event(id), m = S.rateSummary(id).motm, st = m.length === 1 ? S.matchStats(id)[m[0].pid] : null;
+      G.poster(cv, { seed: id + 'm', kicker: 'SPIELER DES SPIELS', sub: `${lineOf(e)} · ${deDate(e.date)}`, icon: IC.star, title: m.map(x => x.name).join(' & '),
+        value: m[0].avg ? `Ø ${num1(m[0].avg)}` : null, valueLabel: 'Bewertung vom Verein', stats: st ? [[st.g, 'Tore'], [st.a, 'Vorlagen'], [st.min + "'", 'Minuten']] : [], line: 'Gewählt von den Mitgliedern in der TTSC-App' }, o); } },
+  { k: 'table', staff: 1, ic: 'stats',
+    items: () => { const L = S.league() || STATIC_LEAGUE; return L ? [{ id: 'league', label: `${L.league} · ${fmtDate(L.asOf)}` }] : []; },
+    draw: (G, cv, id, o) => { const L = S.league() || STATIC_LEAGUE;
+      G.list(cv, { seed: 'table' + L.asOf, kicker: 'TABELLE', sub: `${L.league.toUpperCase()} · STAND ${deDate(L.asOf)}`, head: ['#', 'Mannschaft', 'Sp', 'Tore', 'Pkt'],
+        rows: L.rows.map(r => ({ cells: [r[0], r[1], r[2], r[6], r[7]], us: r[1] === L.us })), line: 'Quelle: fussball.de' }, o); } },
+  { k: 'scorers', staff: 1, ic: 'ball',
+    items: () => S.players().some(p => S.playerStats(p.id).g) ? [{ id: 'goals', label: t('gfx_t_scorers') }] : [],
+    draw: (G, cv, id, o) => { const rows = S.players().map(p => ({ p, s: S.playerStats(p.id) })).filter(x => x.s.g).sort((a, b) => b.s.g - a.s.g || b.s.a - a.s.a).slice(0, 10);
+      G.list(cv, { seed: 'scorers', kicker: 'TORJÄGER', sub: `SAISON ${seasonLbl()}`, head: ['#', 'Spieler', 'Sp', 'Vorl.', 'Tore'],
+        rows: rows.map((x, i) => ({ cells: [i + 1, x.p.name, x.s.m, x.s.a, x.s.g] })), line: 'TTSC Buchen · Kreisklasse A' }, o); } },
+  { k: 'award', staff: 1, ic: 'medal',
+    items: () => S.seasonAwards().filter(a => a.top.length).map(a => ({ id: a.k, label: `${t('aw_' + a.k)} · ${a.top.filter(x => x.win).map(x => x.name).join(' & ')}` })),
+    draw: (G, cv, id, o) => { const a = S.seasonAwards().find(x => x.k === id), w = a.top.filter(x => x.win), v = w[0].val;
+      const val = a.unit === 'min' ? `${v}'` : a.unit === 'x' ? `${v}×` : String(v), lbl = { goals: 'Tore', assists: 'Vorlagen', trainings: 'Trainings', pts: 'Punkte', min: 'Minuten', x: 'Spieler des Spiels' }[a.unit];
+      G.poster(cv, { seed: 'aw' + id, kicker: DE('aw_' + id).toUpperCase(), sub: `SAISON-AWARD ${seasonLbl()}`, icon: a.ic === 'tips' ? ICONS.tips : IC[a.ic], title: w.map(x => x.name).join(' & '), value: val, valueLabel: lbl, line: DE('aw_' + id + '_d') }, o); } },
+  { k: 'badge', ic: 'medal',
+    items: u => S.badgesOf(u.id).map(b => ({ id: b.key, label: t('bd_' + b.key) })),
+    draw: (G, cv, id, o, u) => { const b = S.BADGES.find(x => x.k === id);
+      G.poster(cv, { seed: 'bd' + id + u.id, kicker: 'NEUES ABZEICHEN', sub: u.name.toUpperCase(), icon: b.ic === 'tips' ? ICONS.tips : IC[b.ic], title: DE('bd_' + id), line: DE('bd_' + id + '_d') }, o); } },
+  { k: 'mystats', plays: 1, ic: 'stats',
+    items: u => [{ id: 'season', label: t('gfx_t_mystats') }],
+    draw: (G, cv, id, o, u) => { const st = S.playerStats(u.id), mo = S.motmCounts().find(m => m.pid === u.id)?.n || 0;
+      G.poster(cv, { seed: 'me' + u.id, kicker: 'MEINE SAISON', sub: `TTSC BUCHEN · SAISON ${seasonLbl()}`, title: u.name, stats: [[st.m, 'Spiele'], [st.g, 'Tore'], [st.a, 'Vorlagen'], [st.min + "'", 'Minuten'], [st.tRate + '%', 'Training'], [mo, 'Spieler d. Spiels']], line: `#${u.num || ''} · ${DE('pos_' + u.pos)}` }, o); } },
+  { k: 'mytip', ic: 'tips',
+    items: u => [...S.tipMatches().filter(e => S.myTip(e.id) && !e.result).map(e => ({ id: e.id, label: `${evTitle(e)} · ${fmtDate(e.date)}` })),
+      ...(S.tipTable('season').some(r => r.uid === u.id) ? [{ id: 'season', label: t('gfx_t_tiprank') }] : [])],
+    draw: (G, cv, id, o, u) => {
+      if (id === 'season') { const rows = S.tipTable('season'), i = rows.findIndex(r => r.uid === u.id);
+        return G.poster(cv, { seed: 'tr' + u.id, kicker: 'TIPPSPIEL', sub: `SAISON ${seasonLbl()}`, icon: ICONS.tips, title: u.name, value: rows[i].points, valueLabel: `Punkte · Platz ${i + 1} von ${rows.length}`, line: `${rows[i].exact}× exakt getippt` }, o); }
+      const e = S.event(id), m = S.myTip(id), sc = e.home ? `${m.us}:${m.them}` : `${m.them}:${m.us}`;
+      G.poster(cv, { seed: 'tip' + id + u.id, kicker: 'MEIN TIPP', sub: `${DAYS_DE[new Date(e.date + 'T12:00:00').getDay()]}, ${deDate(e.date)} · ${e.time} UHR`, title: e.home ? `TTSC – ${e.opponent}` : `${e.opponent} – TTSC`, value: sc, valueLabel: m.joker ? 'mit Joker' : '', line: `${u.name} · Tippspiel in der TTSC-App` }, o); } },
+  { k: 'iq', ic: 'bulb',
+    items: u => [0, -1].filter(w => S.iqLeague(w).some(r => r.pid === u.id)).map(w => ({ id: String(w), label: w ? t('iq_last_week') : t('iq_this_week') })),
+    draw: (G, cv, id, o, u) => { const rows = S.iqLeague(+id), i = rows.findIndex(r => r.pid === u.id);
+      G.poster(cv, { seed: 'iq' + id + u.id, kicker: 'FUSSBALL-IQ', sub: `WOCHE AB ${deDate(S.weekStart(+id))}`, icon: IC.bulb, title: u.name, value: rows[i].points, valueLabel: `Punkte · Platz ${i + 1} von ${rows.length}`, line: 'Taktik-Spiele in der TTSC-App' }, o); } },
+];
+const DAYS_DE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const gfxFor = u => GFX_T.filter(g => (!g.staff || S.isStaff(u)) && (!g.plays || S.isPlaying(u)));
+function viewShare(_, u) {
+  const card = g => { const n = g.items(u).length;
+    return `<a class="card notice gfx-t ${n ? '' : 'off'}" href="${n ? '#/gfx/' + g.k : '#/share'}"><span class="notice-ic medal">${g.ic === 'tips' ? svg(ICONS.tips) : g.ic === 'stats' ? svg(ICONS.stats) : ic(g.ic)}</span><span class="grow"><b>${t('gfx_t_' + g.k)}</b><small>${n ? t('gfx_d_' + g.k) : t('gfx_nothing')}</small></span><span class="chev">›</span></a>`; };
+  const list = gfxFor(u), club = list.filter(g => g.staff), mine = list.filter(g => !g.staff);
+  return `<p class="small muted">${t('gfx_intro')}</p>
+    ${club.length ? `<div class="sec-t">${t('gfx_club')}</div>${club.map(card).join('')}` : ''}
+    <div class="sec-t">${t('gfx_mine')}</div>${mine.map(card).join('')}`;
+}
+function viewGfx(kind, u) {
+  const g = gfxFor(u).find(x => x.k === kind); if (!g) return `<div class="card empty">–</div>`;
+  const items = g.items(u); if (!items.length) return `<div class="card empty">${t('gfx_nothing')}</div>`;
+  if (!items.some(x => x.id === gfx.item)) gfx.item = items[0].id;
+  setTimeout(() => drawGfx(g, u));
+  return `<h2 class="gfx-title">${t('gfx_t_' + g.k)}</h2>
+    ${items.length > 1 ? `<label class="fld"><select id="gi" data-act-change="gfx-item">${items.map(x => `<option value="${x.id}" ${x.id === gfx.item ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>` : ''}
+    <div class="seg" id="gf">${['story', 'post'].map(f => `<button class="${gfx.format === f ? 'on' : ''}" data-act="gfx-format" data-v="${f}">${f === 'story' ? 'Story 9:16' : 'Post 4:5'}</button>`).join('')}</div>
+    <div class="gfx-wrap"><canvas id="gc"></canvas></div>
+    <label class="btn block"><input type="file" accept="image/*" id="gp" hidden>${ic('img')} ${t('gfx_photo')}</label>
+    ${gfx.photo ? `<button class="btn danger-ghost block" data-act="gfx-nophoto">${ic('x')} ${t('gfx_nophoto')}</button>` : ''}
+    <p class="small muted">${t('gfx_hint')}</p>
+    <div class="sheet-btns"><button class="btn" data-act="gfx-save">${ic('down')} ${t('gfx_save')}</button><button class="btn primary" data-act="gfx-share">${ic('share')} ${t('gfx_share')}</button></div>`;
+}
+async function drawGfx(g, u) {
+  const cv = $('#gc'); if (!cv) return;
+  const G = await import('./share.js'); await G.ready();
+  const e = S.event(gfx.item);
+  if ((g.k === 'pre' || g.k === 'end') && e && !(gfx.item in oppLogos)) {
+    oppLogos[gfx.item] = null; const url = await S.clubLogo(e.opponent).catch(() => null);
+    if (url) oppLogos[gfx.item] = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = url; });
+  }
+  g.draw(G, cv, gfx.item, { format: gfx.format, photo: gfx.photo }, u);
+  const p = $('#gp'); if (p) p.onchange = ev => { const f = ev.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => { gfx.photo = i; render(); }; i.src = URL.createObjectURL(f); };
+  gfx.name = `ttsc-${g.k}-${gfx.item}-${gfx.format}.png`.replace(/[^a-z0-9.-]/gi, '-');
 }
 
 // ---------- coach's tasks ----------
@@ -1164,6 +1260,9 @@ document.addEventListener('click', ev => {
       if (S.saveTip(id, +a, +c, $(`#tj-${id}`).checked)) toast(t('tip_saved')); else toast(t('tip_closed'));
       render(); break; }
     case 'aw-announce': if (b.dataset.sure) { S.announceAwards(); toast(t('aw_sent')); render(); } else { b.dataset.sure = '1'; b.textContent = t('aw_sure'); } break;
+    case 'gfx-format': gfx.format = b.dataset.v; render(); break;
+    case 'gfx-nophoto': gfx.photo = null; render(); break;
+    case 'gfx-share': case 'gfx-save': { if (b.dataset.act === 'gfx-save') toast(t('gfx_save_hint')); const cv = $('#gc'); if (cv) import('./share.js').then(G => G.shareCanvas(cv, gfx.name || 'ttsc.png')).catch(() => {}); break; }
     case 'tip-kind': S.setPref('tip-kind', b.dataset.v); render(); break;
     case 'bonus-save': { const v = $(`#ba-${b.dataset.q}`).value.trim(); if (!v) { toast(t('tip_need')); break; } toast(S.saveBonus(b.dataset.q, v) ? t('tip_saved') : t('tip_closed')); render(); break; }
     case 'bonus-new': bonusNewSheet(); break;
@@ -1197,6 +1296,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', ev => {
   const c = ev.target.closest('[data-act-change]'); if (!c) return;
   if (c.dataset.actChange === 'role') S.setRole(c.dataset.id, c.value);
+  if (c.dataset.actChange === 'gfx-item') { gfx.item = c.value; render(); }
   if (c.dataset.actChange === 'plays') S.setPlays(c.dataset.id, c.checked);
 });
 document.addEventListener('submit', async ev => {

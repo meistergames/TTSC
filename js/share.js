@@ -159,6 +159,95 @@ export function endstand(canvas, e, { format = 'story', photo = null, scorers = 
   ctx.fillText(`${e.note ? e.note.toUpperCase() + ' · ' : ''}${e.date.split('-').reverse().join('.')}`, W / 2, H - (format === 'story' ? 110 : 52));
 }
 
+// ---------- shared pieces for the other graphics ----------
+const setup = (canvas, format) => { const W = 1080, H = format === 'story' ? 1920 : 1350; canvas.width = W; canvas.height = H; const ctx = canvas.getContext('2d'); ctx.imageSmoothingQuality = 'high'; return { W, H, ctx, story: format === 'story' }; };
+// red torn band at the top with the kicker (e.g. SPIELER DES SPIELS) and a smaller line under it
+function head(ctx, W, story, kicker, sub, R) {
+  const h = story ? 400 : 290; tornBand(ctx, W, 0, h, 'bottom', 'rgba(200,16,46,.92)', R);
+  if (logo) { const lh = story ? 170 : 130, lw = lh * logo.width / logo.height; ctx.drawImage(logo, W - 64 - lw, story ? 70 : 46, lw, lh); }
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const ks = fitText(ctx, kicker, W - 300, story ? 128 : 104); ctx.fillText(kicker, 64, (story ? 150 : 110) + ks * 0.55);
+  if (sub) { fitText(ctx, sub, W - 300, story ? 50 : 42, 600); ctx.globalAlpha = 0.92; ctx.fillText(sub, 66, (story ? 150 : 110) + ks * 0.55 + (story ? 70 : 56)); ctx.globalAlpha = 1; }
+  return h;
+}
+function foot(ctx, W, H, story, R, line) {
+  const y = H - (story ? 190 : 140); tornBand(ctx, W, y, H, 'top', 'rgba(11,11,13,.86)', R);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (line) { fitText(ctx, line, W - 140, story ? 52 : 44); ctx.fillText(line, W / 2, y + (story ? 80 : 62)); }
+  ctx.globalAlpha = 0.7; ctx.font = `600 ${story ? 34 : 28}px ${COND}`; ctx.fillText('TTSC BUCHEN E.V. · SEIT 1972', W / 2, H - (story ? 50 : 36)); ctx.globalAlpha = 1;
+}
+// round medal with a line icon (24×24 SVG path) inside
+function medal(ctx, x, y, r, path) {
+  ctx.save();
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r); g.addColorStop(0, '#ec3a55'); g.addColorStop(1, '#8e0a1e');
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = r * 0.12; ctx.strokeStyle = '#f2c14e'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(242,193,78,.55)'; ctx.stroke();
+  if (path) { const k = r * 1.05 / 24; ctx.translate(x - 12 * k, y - 12 * k); ctx.scale(k, k); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.9; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(new Path2D(path)); }
+  ctx.restore();
+}
+
+// ---------- POSTER: one person or one thing (player of the match, award, badge, my season, my tip, IQ) ----------
+// o: { seed, kicker, sub, icon (svg path), title, value, valueLabel, stats: [[value, label]], line, photo }
+export function poster(canvas, o, { format = 'story', photo = null } = {}) {
+  const { W, H, ctx, story } = setup(canvas, format), R = rng(o.seed || o.title);
+  background(ctx, W, H, photo, R);
+  const sh = ctx.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(0,0,0,.2)'); sh.addColorStop(1, 'rgba(0,0,0,.6)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
+  const top = head(ctx, W, story, o.kicker, o.sub, R);
+  let y = top + (story ? 150 : 90);
+  if (o.icon) { const r = story ? 150 : 110; medal(ctx, W / 2, y + r, r, o.icon); y += r * 2 + (story ? 70 : 40); }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff';
+  const ts = fitText(ctx, o.title.toUpperCase(), W - 140, story ? 150 : 120); ctx.fillText(o.title.toUpperCase(), W / 2, y + ts * 0.8); y += ts + (story ? 40 : 20);
+  if (o.value != null) {
+    const vs = fitText(ctx, String(o.value), W - 200, story ? 260 : 200);
+    ctx.lineWidth = 8; ctx.strokeStyle = RED; ctx.fillStyle = '#fff'; ctx.strokeText(String(o.value), W / 2, y + vs * 0.78); ctx.fillText(String(o.value), W / 2, y + vs * 0.78);
+    y += vs * 0.85;
+    if (o.valueLabel) { ctx.font = `600 ${story ? 56 : 46}px ${COND}`; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillText(o.valueLabel.toUpperCase(), W / 2, y + (story ? 50 : 40)); y += story ? 80 : 60; }
+  }
+  if (o.stats?.length) {
+    const n = o.stats.length, cols = n > 3 ? Math.ceil(n / 2) : n, bw = (W - 128 - (cols - 1) * 20) / cols, bh = story ? 190 : 150;
+    y += story ? 50 : 26;
+    o.stats.forEach(([v, l], i) => {
+      const cx = 64 + (i % cols) * (bw + 20), cy = y + Math.floor(i / cols) * (bh + 20);
+      ctx.fillStyle = 'rgba(11,11,13,.72)'; ctx.beginPath(); ctx.roundRect(cx, cy, bw, bh, 26); ctx.fill();
+      ctx.fillStyle = RED; ctx.fillRect(cx + 24, cy, bw - 48, 6);
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; fitText(ctx, String(v), bw - 30, story ? 110 : 88); ctx.fillText(String(v), cx + bw / 2, cy + bh * 0.6);
+      ctx.font = `600 ${story ? 36 : 30}px ${COND}`; ctx.globalAlpha = 0.85; fitText(ctx, l.toUpperCase(), bw - 24, story ? 36 : 30, 600); ctx.fillText(l.toUpperCase(), cx + bw / 2, cy + bh * 0.86); ctx.globalAlpha = 1;
+    });
+  }
+  foot(ctx, W, H, story, R, o.line);
+}
+
+// ---------- LIST: a ranking (league table, top scorers) ----------
+// o: { seed, kicker, sub, head: [labels], rows: [{ cells: [..], us }], line }   first cell = rank, second = name
+export function list(canvas, o, { format = 'story', photo = null } = {}) {
+  const { W, H, ctx, story } = setup(canvas, format), R = rng(o.seed || o.kicker);
+  background(ctx, W, H, photo, R);
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, 0, W, H);
+  const top = head(ctx, W, story, o.kicker, o.sub, R), bottom = H - (story ? 210 : 160);
+  const rows = o.rows, n = rows.length, x0 = 56, x1 = W - 56, hh = story ? 56 : 46;
+  const rh = Math.min(story ? 104 : 80, (bottom - top - 60 - hh) / Math.max(n, 1)), extra = o.head.length - 2;
+  const colW = story ? 104 : 92, nameX = x0 + 96, nameW = x1 - nameX - extra * colW - 20;
+  const cellX = j => j === 0 ? x0 + 44 : j === 1 ? nameX : x1 - (extra - (j - 2)) * colW + colW / 2;
+  let y = top + 40;
+  ctx.textBaseline = 'middle'; ctx.font = `600 ${story ? 32 : 28}px ${COND}`; ctx.fillStyle = 'rgba(255,255,255,.75)';
+  o.head.forEach((h, j) => { ctx.textAlign = j === 1 ? 'left' : 'center'; ctx.fillText(h.toUpperCase(), cellX(j), y + hh / 2); });
+  y += hh;
+  rows.forEach((r, i) => {
+    ctx.fillStyle = r.us ? 'rgba(200,16,46,.95)' : i % 2 ? 'rgba(11,11,13,.55)' : 'rgba(40,40,46,.6)';
+    ctx.beginPath(); ctx.roundRect(x0, y + 4, x1 - x0, rh - 8, 16); ctx.fill();
+    ctx.fillStyle = '#fff';
+    r.cells.forEach((c, j) => {
+      const fs = rh * (j === 1 ? 0.5 : 0.48);
+      ctx.textAlign = j === 1 ? 'left' : 'center';
+      if (j === 1) { fitText(ctx, String(c).toUpperCase(), nameW, fs, r.us ? 700 : 600); ctx.fillText(String(c).toUpperCase(), cellX(j), y + rh / 2 + 2); }
+      else { ctx.font = `700 ${fs}px ${COND}`; ctx.fillText(String(c), cellX(j), y + rh / 2 + 2); }
+    });
+    y += rh;
+  });
+  foot(ctx, W, H, story, R, o.line);
+}
+
 // share to Instagram/WhatsApp through the phone's share sheet, or download
 export async function shareCanvas(canvas, name) {
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));

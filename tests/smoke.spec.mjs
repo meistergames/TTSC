@@ -2,7 +2,7 @@
 // and each role only sees what it may see. Run: npm run test:smoke (screenshots in tests/shots/)
 import { chromium } from 'playwright';
 import { createServer } from 'http';
-import { readFile, mkdir } from 'fs/promises';
+import { readFile, mkdir, writeFile } from 'fs/promises';
 import { extname, join } from 'path';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -21,6 +21,8 @@ page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_FAILED/.test(m.text())) errors.push(m.text()); });
 page.on('dialog', d => d.accept());
 await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+// the drawn graphic itself, to look at
+const canvasShot = async n => { await page.waitForTimeout(400); const d = await page.evaluate(() => document.querySelector('#gc')?.toDataURL('image/jpeg', 0.7) || ''); if (d) await writeFile(join(root, 'tests/shots', n + '.jpg'), Buffer.from(d.split(',')[1], 'base64')); return d.length; };
 const shot = n => page.screenshot({ path: join(root, 'tests/shots', n + '.png'), fullPage: n.endsWith('-full') });
 const check = (cond, msg) => { if (!cond) errors.push('FAIL: ' + msg); };
 const go = async h => { await page.goto(url + '#/' + h); await page.waitForTimeout(80); };
@@ -91,6 +93,11 @@ await shot('05b-badges');
 await go(''); check(await page.locator('.card.badge-new').count() === 0, 'badge card gone once seen');
 // season awards: a live race for everyone; only the admin announces
 await go('stats/awards'); check(await page.locator('.card.award').count() === 7 && await page.locator('[data-act="aw-announce"]').count() === 0, 'player sees the award race');
+// share module: a player makes only his own graphics
+await go('share'); check(await page.locator('.gfx-t').count() >= 3 && !(await page.locator('.view').innerText()).includes('ENDSTAND'), 'player sees only his own graphics');
+await go('gfx/badge'); check(await canvasShot('g-badge') > 10000, 'badge graphic drawn');
+await go('gfx/mystats'); check(await canvasShot('g-mystats') > 10000, 'my season graphic drawn');
+await go('gfx/end'); check(await page.locator('#gc').count() === 0, 'player cannot open club graphics');
 // prediction game: tip the next match (hidden others), see the table, answer a bonus question
 check(tl.includes('#/tips'), 'player has the predictions tile');
 await go('tips'); check(await page.locator('.card.tip:not(.done)').count() >= 1, 'an open match to tip');
@@ -205,6 +212,11 @@ await go('stats/awards'); await page.click('[data-act="aw-announce"]'); await pa
 check(await page.locator('[data-act="aw-announce"]').count() === 0 && await page.locator('.card.award.won').count() >= 3, 'admin announced the awards');
 await shot('09a-awards');
 await go(''); check(await page.locator('.card.award-due').count() === 1, 'awards card on home');
+// share module: the admin makes club graphics
+await go('share'); check(await page.locator('.gfx-t').count() >= 9, 'admin sees club and own graphics');
+for (const k of ['end', 'motm', 'table', 'scorers', 'award']) { await go('gfx/' + k); check(await canvasShot('g-' + k) > 10000, k + ' graphic drawn'); }
+await page.click('[data-act="gfx-format"][data-v="post"]'); check(await page.evaluate(() => document.querySelector('#gc').height) === 1350, 'post format 4:5');
+await shot('09g-gfx');
 // tasks: the admin gives everyone a task; the coach's demo task shows progress
 await go('tasks'); check(await page.locator('[data-act="task-new"]').count() === 1 && (await page.locator('.task-prog').count()) >= 2, 'admin sees tasks with progress');
 await page.click('[data-act="task-new"]'); await page.fill('#kt', 'Test görevi'); await page.fill('#kg', '10'); await page.fill('#ku', 'km'); await page.click('#kok'); await page.waitForTimeout(100);
