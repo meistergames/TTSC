@@ -44,13 +44,12 @@ await as('c1');
 let tl = await tiles();
 check(tl.includes('#/players') && !tl.includes('#/members') && !tl.includes('#/building'), 'coach tiles: ' + tl);
 await shot('02-coach-home');
+await go('share'); check(!(await page.locator('.view').innerText()).includes('MATCHDAY'), 'coach makes no club graphics');
+await go('gfx/end'); check(await page.locator('#gc').count() === 0, 'coach cannot open club graphics');
 check(await locked('members'), 'coach cannot open members');
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]');
 await page.locator('.ev-match a.ev-main').first().click();
-await page.click('[data-act="graphic"]'); await page.waitForFunction(() => document.querySelector('#gc')?.width === 1080);
-check(await page.evaluate(() => document.querySelector('#gc').height) === 1920, 'match graphic: story size');
-await page.click('#gf [data-v="post"]'); check(await page.evaluate(() => document.querySelector('#gc').height) === 1350, 'match graphic: post size');
-await shot('03b-graphic'); await page.click('.sheet .btn.danger-ghost[data-act="close-sheet"]'); check(await page.locator('#sheet').count() === 0, 'graphic sheet has a cancel button');
+check(await page.locator('[data-act="graphic"]').count() === 0, 'coach has no match graphic button (admin only)');
 await page.click('[data-act="match-report"]'); await page.waitForSelector('.rep'); await shot('03-match-report');
 await page.click('[data-sc="us"][data-d="1"]'); await page.click('#mok');
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="up"]'); await page.click('[data-act="new-event"]');
@@ -186,7 +185,7 @@ check(await page.locator('[data-act="match-report"]').count() === 0, 'board does
 await page.click('[data-act="score"]'); await page.waitForSelector('#sok');
 { const before = +(await page.locator('#sc-us').innerText()); await page.click('[data-sc="us"][data-d="1"]'); await page.click('#sok'); await page.waitForTimeout(100);
   check((await page.locator('.ev .res').first().innerText()).includes(String(before + 1)), 'board score entry saved and shown'); }
-check(await page.locator('[data-act="graphic"]').count() === 1, 'graphic button next to the score');
+check(await page.locator('[data-act="graphic"]').count() === 0, 'board has no graphic button (admin only)');
 await go('p/p11'); check(!(await page.locator('.view').innerText()).includes('Secret coach note'), 'board cannot read coach notes');
 await go('p/p1'); check(await page.locator('.iq-card').count() === 0, 'board does not see game results');
 await go('msg/notes'); check(!(await page.locator('.seg').innerText()).match(/Notlar|Notizen|Notes/), 'board has no notes tab');
@@ -212,10 +211,20 @@ await go('stats/awards'); await page.click('[data-act="aw-announce"]'); await pa
 check(await page.locator('[data-act="aw-announce"]').count() === 0 && await page.locator('.card.award.won').count() >= 3, 'admin announced the awards');
 await shot('09a-awards');
 await go(''); check(await page.locator('.card.award-due').count() === 1, 'awards card on home');
+// match graphic from the match page (admin only)
+await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]');
+await page.locator('.ev-match a.ev-main').first().click();
+await page.click('[data-act="graphic"]'); await page.waitForFunction(() => document.querySelector('#gc')?.width === 1080);
+check(await page.evaluate(() => document.querySelector('#gc').height) === 1920, 'match graphic: story size');
+await page.click('#gf [data-v="post"]'); check(await page.evaluate(() => document.querySelector('#gc').height) === 1350, 'match graphic: post size');
+await shot('03b-graphic'); await page.click('.sheet .btn.danger-ghost[data-act="close-sheet"]'); check(await page.locator('#sheet').count() === 0, 'graphic sheet has a cancel button');
 // share module: the admin makes club graphics
 await go('share'); check(await page.locator('.gfx-t').count() >= 9, 'admin sees club and own graphics');
+await go('gfx/mystats'); const who = await page.locator('#gw option').count(); check(who >= 10, 'admin picks any player for a personal graphic');
+await page.selectOption('#gw', { index: 2 }); await page.waitForTimeout(150); check(await canvasShot('g-other') > 10000, 'graphic for another player drawn');
 for (const k of ['end', 'motm', 'table', 'scorers', 'award']) { await go('gfx/' + k); check(await canvasShot('g-' + k) > 10000, k + ' graphic drawn'); }
-await page.click('[data-act="gfx-format"][data-v="post"]'); check(await page.evaluate(() => document.querySelector('#gc').height) === 1350, 'post format 4:5');
+await page.click('[data-act="gfx-format"][data-v="story"]'); await page.waitForFunction(() => document.querySelector('#gc')?.height === 1920);
+await page.click('[data-act="gfx-format"][data-v="post"]'); check(await page.waitForFunction(() => document.querySelector('#gc')?.height === 1350).then(() => true, () => false), 'post format 4:5');
 await shot('09g-gfx');
 // tasks: the admin gives everyone a task; the coach's demo task shows progress
 await go('tasks'); check(await page.locator('[data-act="task-new"]').count() === 1 && (await page.locator('.task-prog').count()) >= 2, 'admin sees tasks with progress');
