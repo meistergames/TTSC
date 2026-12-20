@@ -44,12 +44,11 @@ await as('c1');
 let tl = await tiles();
 check(tl.includes('#/players') && !tl.includes('#/members') && !tl.includes('#/building'), 'coach tiles: ' + tl);
 await shot('02-coach-home');
-await go('share'); check(!(await page.locator('.view').innerText()).includes('MATCHDAY'), 'coach makes no club graphics');
-await go('gfx/end'); check(await page.locator('#gc').count() === 0, 'coach cannot open club graphics');
+await go('share'); check((await page.locator('.view').innerText()).includes('MATCHDAY') && await page.locator('#gw').count() === 0, 'coach makes club graphics, no person picker');
 check(await locked('members'), 'coach cannot open members');
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]');
 await page.locator('.ev-match a.ev-main').first().click();
-check(await page.locator('[data-act="graphic"]').count() === 0, 'coach has no match graphic button (admin only)');
+check(await page.waitForSelector('[data-act="graphic"]', { timeout: 3000 }).then(() => true, () => false), 'coach has the match graphic button');
 await page.click('[data-act="match-report"]'); await page.waitForSelector('.rep'); await shot('03-match-report');
 await page.click('[data-sc="us"][data-d="1"]'); await page.click('#mok');
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="up"]'); await page.click('[data-act="new-event"]');
@@ -185,7 +184,7 @@ check(await page.locator('[data-act="match-report"]').count() === 0, 'board does
 await page.click('[data-act="score"]'); await page.waitForSelector('#sok');
 { const before = +(await page.locator('#sc-us').innerText()); await page.click('[data-sc="us"][data-d="1"]'); await page.click('#sok'); await page.waitForTimeout(100);
   check((await page.locator('.ev .res').first().innerText()).includes(String(before + 1)), 'board score entry saved and shown'); }
-check(await page.locator('[data-act="graphic"]').count() === 0, 'board has no graphic button (admin only)');
+check(await page.locator('[data-act="graphic"]').count() === 1, 'graphic button next to the score');
 await go('p/p11'); check(!(await page.locator('.view').innerText()).includes('Secret coach note'), 'board cannot read coach notes');
 await go('p/p1'); check(await page.locator('.iq-card').count() === 0, 'board does not see game results');
 await go('msg/notes'); check(!(await page.locator('.seg').innerText()).match(/Notlar|Notizen|Notes/), 'board has no notes tab');

@@ -392,8 +392,8 @@ function bonusNewSheet() {
 }
 
 // ---------- share module: graphics for Instagram, WhatsApp, anywhere ----------
-// Club graphics (matches, table, awards, player of the match) only for the admin, and he can make anyone's personal graphics;
-// everyone else makes graphics of their own things only (badge, season, tip, IQ). Texts on the graphics are German (club style).
+// Club graphics (matches, table, awards, player of the match) for coach, board and admin; everyone makes graphics of
+// their own things (badge, season, tip, IQ). The admin has no limits: he also makes anyone's personal graphics. Texts on the graphics are German (club style).
 const DE = k => T.de[k] || k;
 const deDate = d => d.split('-').reverse().join('.');
 const num1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
@@ -449,7 +449,7 @@ const GFX_T = [
       G.poster(cv, { seed: 'iq' + id + u.id, kicker: 'FUSSBALL-IQ', sub: `WOCHE AB ${deDate(S.weekStart(+id))}`, icon: IC.bulb, title: u.name, value: rows[i].points, valueLabel: `Punkte · Platz ${i + 1} von ${rows.length}`, line: 'Taktik-Spiele in der TTSC-App' }, o); } },
 ];
 const DAYS_DE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-const gfxFor = u => GFX_T.filter(g => (!g.staff || S.isAdmin(u)) && (!g.plays || S.isPlaying(u) || S.isAdmin(u)));
+const gfxFor = u => GFX_T.filter(g => (!g.staff || S.isStaff(u)) && (!g.plays || S.isPlaying(u) || S.isAdmin(u)));
 // whose personal graphic: the admin picks any club person (players only for "my season"), everyone else is himself
 const gfxPeople = g => S.users().filter(x => S.ROLES.includes(x.role) && (!g.plays || S.isPlaying(x))).sort((a, b) => a.name.localeCompare(b.name));
 function gfxSubject(g, u) {
@@ -611,7 +611,7 @@ function viewEvent(id, u) {
   }
   // board and admin may put in the score themselves on match day or later (the coach does it in the full match report)
   if (e.type === 'match' && S.isStaff(u) && !coach && e.date <= S.TODAY()) html += `<button class="btn ${e.result ? '' : 'primary'} block" data-act="score" data-eid="${e.id}">${ic('ball')} ${t('enter_score')}${e.result ? ' ✓' : ''}</button>`;
-  if (e.type === 'match' && S.isAdmin(u)) html += `<button class="btn block share-btn" data-act="graphic" data-eid="${e.id}">${ic('cam')} ${t('graphic')}</button>`;
+  if (e.type === 'match' && S.isStaff(u)) html += `<button class="btn block share-btn" data-act="graphic" data-eid="${e.id}">${ic('cam')} ${t('graphic')}</button>`;
   if (past && e.type === 'match' && e.result) {
     const st = S.matchStats(e.id);
     const rows = Object.entries(st).map(([pid, s]) => ({ p: S.user(pid), s })).filter(x => x.p).sort((a, b) => b.s.min - a.s.min || a.p.num - b.p.num);
