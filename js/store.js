@@ -394,6 +394,49 @@ export function liveMinute(l, now = Date.now()) {
   return l.phase === '1' ? m(l.k1, 1, 45) : l.phase === '2' ? m(l.k2, 46, 90) : null;
 }
 
+// ---------- season awards ----------
+// Worked out from the season's data (July–June). Shown as a race during the season; the admin announces them
+// (app_config 'awards' = {season, at}), which sends a push and puts a card on home for two weeks.
+export const AWARDS = [
+  { k: 'boot', ic: 'ball', unit: 'goals' }, { k: 'assists', ic: 'flag', unit: 'assists' }, { k: 'motm', ic: 'star', unit: 'x' },
+  { k: 'engine', ic: 'cone', unit: 'min' }, { k: 'trainer', ic: 'check', unit: 'trainings' }, { k: 'fair', ic: 'medal', unit: 'min' }, { k: 'tips', ic: 'tips', unit: 'pts' },
+];
+export const awardsInfo = () => { try { return JSON.parse((db.config || {}).awards || 'null'); } catch (e) { return null; } };
+// the season shown: the announced one for 60 days after announcing, otherwise the running one
+export function awardSeason() {
+  const a = awardsInfo();
+  return a && Date.now() - new Date(a.at).getTime() < 60 * 864e5 ? a.season : seasonStart();
+}
+export const awardsAnnounced = () => { const a = awardsInfo(); return !!a && a.season === awardSeason(); };
+export function seasonAwards(from = awardSeason()) {
+  const to = `${+from.slice(0, 4) + 1}-07-01`, inS = e => e.date >= from && e.date < to;
+  const past = pastEvents().filter(inS), matches = past.filter(e => e.type === 'match' && e.result), trainings = past.filter(e => e.type === 'training');
+  const ps = players().map(p => {
+    let g = 0, a = 0, min = 0, m = 0, cards = 0;
+    matches.forEach(e => { const x = matchStats(e.id)[p.id]; if (x) { m++; g += x.g; a += x.a; min += x.min; cards += x.y + x.r; } });
+    return { pid: p.id, name: p.name, g, a, min, m, cards, t: trainings.filter(e => attended(e.id, p.id)).length };
+  });
+  const motm = {}; matches.forEach(e => { if (rateState(e)?.closed) (rateSummary(e.id)?.motm || []).forEach(x => { motm[x.pid] = (motm[x.pid] || 0) + 1; }); });
+  // first three; 'win' marks who shares first place after the tie-break
+  const top = (rows, val, tie = () => 0) => { const s = rows.filter(r => val(r) > 0).sort((x, y) => val(y) - val(x) || tie(x, y)).slice(0, 3);
+    return s.map(r => ({ pid: r.pid, name: r.name, val: val(r), win: val(r) === val(s[0]) && !tie(s[0], r) })); };
+  const out = {
+    boot: top(ps, r => r.g, (x, y) => x.min - y.min),
+    assists: top(ps, r => r.a, (x, y) => x.min - y.min),
+    motm: top(ps, r => motm[r.pid] || 0, (x, y) => y.g - x.g),
+    engine: top(ps, r => r.min, (x, y) => y.t - x.t),
+    trainer: top(ps, r => r.t, (x, y) => y.min - x.min),
+    fair: top(ps.filter(r => r.m >= 5 && r.cards === 0), r => r.min, (x, y) => y.t - x.t),
+    tips: tipTable('season', from).filter(r => r.points > 0).slice(0, 3).map((r, i, a) => ({ pid: r.uid, name: r.name, val: r.points, win: r.points === a[0].points && r.exact === a[0].exact })),
+  };
+  return AWARDS.map(a => ({ ...a, top: out[a.k] }));
+}
+export function announceAwards() {
+  const value = JSON.stringify({ season: awardSeason(), at: new Date().toISOString() });
+  (db.config ||= {}).awards = value; persist();
+  W(() => R.upsert('app_config', [{ key: 'awards', value }], 'key'));
+}
+
 // ---------- badges ----------
 // key, icon, who can earn it (p = plays football), and the test on that person's own data
 export const BADGES = [
@@ -468,10 +511,10 @@ export function lastTipWeek() {
   const d = new Date(played[played.length - 1] + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
   const from = d.toISOString().slice(0, 10); d.setDate(d.getDate() + 6); return { from, to: d.toISOString().slice(0, 10) };
 }
-export function tipTable(kind = 'season') {
+export function tipTable(kind = 'season', from = seasonStart()) {
   const wk = kind === 'week' ? lastTipWeek() : null; if (kind === 'week' && !wk) return [];
   const by = {}, row = (uid, name) => (by[uid] ||= { uid, name, points: 0, exact: 0, tips: 0 });
-  (db.tips || []).forEach(x => { const e = event(x.eid); if (!e?.result || !inSeason(e.date) || (wk && (e.date < wk.from || e.date > wk.to))) return;
+  (db.tips || []).forEach(x => { const e = event(x.eid); if (!e?.result || !inSeason(e.date, from) || (wk && (e.date < wk.from || e.date > wk.to))) return;
     const r = row(x.uid, x.name || user(x.uid)?.name || ''), p = tipPoints(x, e); r.points += p; r.tips++; if (x.us === e.result.us && x.them === e.result.them) r.exact++; });
   if (!wk) bonusQuestions().forEach(q => { if (q.answer == null) return; (db.bonusA || []).filter(a => a.qid === q.id).forEach(a => {
     const r = row(a.uid, a.name || user(a.uid)?.name || ''); if (sameAnswer(a.answer, q.answer)) r.points += q.points; }); });

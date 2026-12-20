@@ -3,6 +3,7 @@
 
 const TXT = {
   tr: {
+    awards: 'Sezon ödülleri açıklandı!', awardsBody: 'Gol kralı, maçın oyuncusu, tahmin şampiyonu… Kazananlara bak.', 
     goalUs: 'GOL! {score}', goalThem: 'Gol yedik · {score}', goalBody: "{min}'. dakika", 
     newEvent: 'Yeni etkinlik', newEvents: '{n} yeni etkinlik', training: 'Antrenman', match: 'Maç', event: 'Etkinlik',
     coachNote: 'Antrenöründen yeni not', coachNoteBody: '{name} sana bir not yazdı.',
@@ -11,6 +12,7 @@ const TXT = {
     iqWeek: 'Futbol zekası ligi', iqWeekBody: 'Geçen haftanın birincisi: {name} ({points} puan). Yeni hafta başladı!', iqWeekWin: 'Geçen haftanın birincisi sensin ({points} puan)! Yeni hafta başladı.', tipRemind: 'Tahminini yaptın mı?', tipRemindBody: '{event} · {when}. Skor tahminin bekleniyor.', tipPts: 'Tahminin {tip}: +{pts} puan.', tipZero: 'Tahminin {tip}: bu sefer puan yok.', tipWeek: 'Tahmin oyunu', tipWeekBody: 'Geçen haftanın en iyi tahmincisi: {name} ({points} puan).', tipWeekWin: 'Geçen haftanın en iyi tahmincisi sensin ({points} puan)!', task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
   },
   de: {
+    awards: 'Die Saison-Awards sind da!', awardsBody: 'Torschützenkönig, Spieler der Saison, Tippkönig … Schau dir die Sieger an.', 
     goalUs: 'TOR für TTSC! {score}', goalThem: 'Gegentor · {score}', goalBody: "{min}. Minute", 
     newEvent: 'Neuer Termin', newEvents: '{n} neue Termine', training: 'Training', match: 'Spiel', event: 'Termin',
     coachNote: 'Neue Notiz von deinem Trainer', coachNoteBody: '{name} hat dir eine Notiz geschrieben.',
@@ -19,6 +21,7 @@ const TXT = {
     iqWeek: 'Fußball-IQ-Liga', iqWeekBody: 'Sieger letzte Woche: {name} ({points} Punkte). Die neue Woche läuft!', iqWeekWin: 'Du hast letzte Woche gewonnen ({points} Punkte)! Die neue Woche läuft.', tipRemind: 'Schon getippt?', tipRemindBody: '{event} · {when}. Dein Tipp fehlt noch.', tipPts: 'Dein Tipp {tip}: +{pts} Punkte.', tipZero: 'Dein Tipp {tip}: diesmal keine Punkte.', tipWeek: 'Tippspiel', tipWeekBody: 'Bester Tipper letzte Woche: {name} ({points} Punkte).', tipWeekWin: 'Du warst letzte Woche der beste Tipper ({points} Punkte)!', task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
   },
   en: {
+    awards: 'The season awards are out!', awardsBody: 'Top scorer, player of the season, prediction champion … See the winners.', 
     goalUs: 'GOAL for TTSC! {score}', goalThem: 'Goal against · {score}', goalBody: "{min}th minute", 
     newEvent: 'New event', newEvents: '{n} new events', training: 'Training', match: 'Match', event: 'Event',
     coachNote: 'New note from your coach', coachNoteBody: '{name} wrote you a note.',
@@ -27,6 +30,7 @@ const TXT = {
     iqWeek: 'Football IQ league', iqWeekBody: 'Last week\'s winner: {name} ({points} points). A new week has started!', iqWeekWin: 'You won last week ({points} points)! A new week has started.', tipRemind: 'Made your prediction?', tipRemindBody: '{event} · {when}. Your score prediction is missing.', tipPts: 'Your tip {tip}: +{pts} points.', tipZero: 'Your tip {tip}: no points this time.', tipWeek: 'Prediction game', tipWeekBody: "Last week's best predictor: {name} ({points} points).", tipWeekWin: 'You were the best predictor last week ({points} points)!', task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
   },
   fr: {
+    awards: 'Les trophées de la saison sont là !', awardsBody: 'Meilleur buteur, homme de la saison, roi du prono … Découvre les gagnants.', 
     goalUs: 'BUT pour TTSC ! {score}', goalThem: 'But encaissé · {score}', goalBody: "{min}e minute", 
     newEvent: 'Nouvel événement', newEvents: '{n} nouveaux événements', training: 'Entraînement', match: 'Match', event: 'Événement',
     coachNote: 'Nouvelle note de ton entraîneur', coachNoteBody: '{name} t’a écrit une note.',
@@ -165,6 +169,9 @@ export function plan({ type, rows = [], profiles, events = [], rsvps = [], today
   if (type === 'goal') for (const { event: e, goal: g } of rows)
     for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
       push(p, tx(p.lang, g.mine ? 'goalUs' : 'goalThem', { score: scoreLine(e, g.us, g.them) }), tx(p.lang, 'goalBody', { min: g.min }), '#/ev/' + e.id, 'live-' + e.id);
+
+  if (type === 'awards') for (const p of profiles.filter(x => isMember(x) || x.role === 'member'))
+    push(p, tx(p.lang, 'awards'), tx(p.lang, 'awardsBody'), '#/stats/awards', 'awards');
 
   // test from the database workflow: only the admins
   if (type === 'test') for (const p of profiles.filter(x => x.role === 'admin'))

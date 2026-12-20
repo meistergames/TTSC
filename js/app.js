@@ -227,6 +227,18 @@ function badgeList(uid, mine) {
   if (!list.length) return '';
   return `<div class="sec-t">${t('badges')} · ${have.size}/${list.length}</div><section class="card badges">${list.map(b => `<div class="badge ${have.has(b.k) ? 'got' : ''}" title="${esc(t('bd_' + b.k + '_d'))}"><span class="medal">${badgeIc(b.ic)}</span><b>${t('bd_' + b.k)}</b><small>${t('bd_' + b.k + '_d')}</small></div>`).join('')}</section>`;
 }
+// season awards: a race during the season, winners once the admin announces them
+function awardsView(u) {
+  const done = S.awardsAnnounced(), from = S.awardSeason(), season = `${from.slice(0, 4)}/${(+from.slice(2, 4) + 1)}`, info = S.awardsInfo();
+  const unit = (a, v) => a.unit === 'min' ? `${v}'` : a.unit === 'x' ? `${v}×` : `${v} ${t('aw_u_' + a.unit)}`;
+  const card = a => `<section class="card award ${done && a.top.length ? 'won' : ''}"><span class="medal">${badgeIc(a.ic)}</span><div class="grow"><small>${t('aw_' + a.k)}</small>
+    ${a.top.length ? `<b>${a.top.filter(x => x.win).map(x => esc(x.name)).join(' & ')}</b><span class="aw-v">${unit(a, a.top[0].val)}</span>
+      ${a.top.filter(x => !x.win).length ? `<div class="aw-rest">${a.top.filter(x => !x.win).map(x => `${esc(x.name)} ${unit(a, x.val)}`).join(' · ')}</div>` : ''}` : `<span class="muted small">${t('aw_none')}</span>`}
+    <div class="aw-d">${t('aw_' + a.k + '_d')}</div></div></section>`;
+  return `<section class="card aw-head"><b>${done ? t('aw_title_done', { s: season }) : t('aw_title_race', { s: season })}</b><small class="muted">${done ? t('aw_announced', { d: fmtDate(info.at.slice(0, 10)) }) : t('aw_race_hint')}</small></section>
+    ${S.seasonAwards(from).map(card).join('')}
+    ${S.isAdmin(u) && !done ? `<button class="btn primary block" data-act="aw-announce">${ic('bell')} ${t('aw_announce')}</button>` : ''}`;
+}
 function viewHome(_, u) {
   S.awardBadges();
   const fresh = S.badgesOf(u.id).filter(b => Date.now() - new Date(b.at).getTime() < 3 * 864e5 && !(S.pref('badge-seen') || '').split(',').includes(b.key));
@@ -235,6 +247,8 @@ function viewHome(_, u) {
   // modules first, as one block of four per row; staff modules have a grey icon
   const tile = m => `<a class="tile-m ${m.staff ? 'staff' : ''}" href="#/${m.k}"><span class="ti">${svg(ICONS[m.k])}</span><span class="tl">${t('mod_' + m.k)}</span>${b[m.k] ? `<i class="tb">${b[m.k]}</i>` : ''}</a>`;
   if (fresh.length) html += `<a class="card notice badge-new" href="#/me"><span class="notice-ic medal">${badgeIc(S.BADGES.find(x => x.k === fresh[fresh.length - 1].key)?.ic || 'medal')}</span><span class="grow"><b>${t('badge_new')}</b><small>${fresh.map(b => t('bd_' + b.key)).join(' · ')}</small></span><span class="chev">›</span></a>`;
+  const aw = S.awardsInfo();
+  if (aw && S.awardsAnnounced() && Date.now() - new Date(aw.at).getTime() < 14 * 864e5) html += `<a class="card notice award-due" href="#/stats/awards"><span class="notice-ic medal">${ic('medal')}</span><span class="grow"><b>${t('aw_home')}</b><small>${t('aw_home_sub')}</small></span><span class="chev">›</span></a>`;
   const tipDue = S.tipMatches().find(e => S.tipOpen(e) && !S.myTip(e.id) && e.date <= addDaysIso(7));
   if (tipDue) html += `<a class="card notice rate-due" href="#/tips"><span class="notice-ic">${svg(ICONS.tips)}</span><span class="grow"><b>${t('tip_home')}</b><small>${teams(tipDue)} · ${fmtDate(tipDue.date)}</small></span><span class="chev">›</span></a>`;
   const due = S.rateDue();
@@ -550,10 +564,11 @@ function viewNotes(u) {
 // ---------- stats ----------
 let sortKey = 'rate';
 function viewStats(tab, u) {
-  const tabs = [['team', t('team_stats')], ['players', t('player_stats_tab')], ...(S.isPlaying(u) ? [['me', t('my_stats')]] : [])];
+  const tabs = [['team', t('team_stats')], ['players', t('player_stats_tab')], ...(S.isPlaying(u) ? [['me', t('my_stats')]] : []), ['awards', t('awards')]];
   if (!tabs.some(x => x[0] === tab)) tab = 'team';
   const nav = tabsNav('stats', tab, tabs);
   if (tab === 'me') return nav + playerBody(u.id, u);
+  if (tab === 'awards') return nav + awardsView(u);
   if (tab === 'players') {
     const rows = S.players().map(p => ({ p, s: S.playerStats(p.id) })).sort((a, b) => b.s[sortKey] - a.s[sortKey] || a.p.num - b.p.num);
     const cols = [['rate', t('attendance_rate')], ['m', t('matches')], ['min', t('minutes')], ['g', t('goals')], ['a', t('assists')], ['y', t('yellow')]];
@@ -1148,6 +1163,7 @@ document.addEventListener('click', ev => {
       if (a === '–' || c === '–') { toast(t('tip_need')); break; }
       if (S.saveTip(id, +a, +c, $(`#tj-${id}`).checked)) toast(t('tip_saved')); else toast(t('tip_closed'));
       render(); break; }
+    case 'aw-announce': if (b.dataset.sure) { S.announceAwards(); toast(t('aw_sent')); render(); } else { b.dataset.sure = '1'; b.textContent = t('aw_sure'); } break;
     case 'tip-kind': S.setPref('tip-kind', b.dataset.v); render(); break;
     case 'bonus-save': { const v = $(`#ba-${b.dataset.q}`).value.trim(); if (!v) { toast(t('tip_need')); break; } toast(S.saveBonus(b.dataset.q, v) ? t('tip_saved') : t('tip_closed')); render(); break; }
     case 'bonus-new': bonusNewSheet(); break;

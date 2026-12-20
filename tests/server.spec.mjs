@@ -307,6 +307,13 @@ try {
     check((await fetch(url + `rest/v1/bonus_questions?id=eq.${qid}`, { method: 'PATCH', headers: H(aTok), body: JSON.stringify({ answer: '1–3' }) })).ok && psql(`select answer from bonus_questions where id = '${qid}'`) === '1–3', 'admin sets the answer');
   }
 
+  // season awards: only the admin announces (app_config 'awards')
+  {
+    const put = tok => fetch(url + 'rest/v1/app_config?on_conflict=key', { method: 'POST', headers: { ...H(tok), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify([{ key: 'awards', value: JSON.stringify({ season: '2026-07-01', at: new Date().toISOString() }) }]) });
+    check(!(await put(pTok)).ok, 'a player cannot announce the awards');
+    check((await put(aTok)).ok && psql(`select count(*) from app_config where key = 'awards'`) === '1', 'admin announces the awards');
+  }
+
   // badges: everyone saves only their own, the club reads all
   {
     const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;

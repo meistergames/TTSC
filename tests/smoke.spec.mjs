@@ -89,6 +89,8 @@ check(await page.locator('.card.badge-new').count() === 1, 'new badge card on ho
 await go('me'); check(await page.locator('.card.badges .badge').count() === 14 && await page.locator('.badge.got').count() >= 1, 'profile lists badges');
 await shot('05b-badges');
 await go(''); check(await page.locator('.card.badge-new').count() === 0, 'badge card gone once seen');
+// season awards: a live race for everyone; only the admin announces
+await go('stats/awards'); check(await page.locator('.card.award').count() === 7 && await page.locator('[data-act="aw-announce"]').count() === 0, 'player sees the award race');
 // prediction game: tip the next match (hidden others), see the table, answer a bonus question
 check(tl.includes('#/tips'), 'player has the predictions tile');
 await go('tips'); check(await page.locator('.card.tip:not(.done)').count() >= 1, 'an open match to tip');
@@ -198,6 +200,11 @@ await go('games'); check((await page.locator('[data-act="game-add"]').count()) =
 await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]'); await page.locator('.ev-match a.ev-main').first().click(); await page.waitForSelector('.card.motm', { timeout: 3000 }).catch(() => {});
 check(await page.locator('.card.motm').count() === 1 && (await page.locator('.view').innerText()).includes('Ø'), 'past match: player of the match and the ratings table for the admin');
 await shot('09-motm');
+// admin announces the season awards: confirm twice, then the home card shows
+await go('stats/awards'); await page.click('[data-act="aw-announce"]'); await page.click('[data-act="aw-announce"]'); await page.waitForTimeout(100);
+check(await page.locator('[data-act="aw-announce"]').count() === 0 && await page.locator('.card.award.won').count() >= 3, 'admin announced the awards');
+await shot('09a-awards');
+await go(''); check(await page.locator('.card.award-due').count() === 1, 'awards card on home');
 // tasks: the admin gives everyone a task; the coach's demo task shows progress
 await go('tasks'); check(await page.locator('[data-act="task-new"]').count() === 1 && (await page.locator('.task-prog').count()) >= 2, 'admin sees tasks with progress');
 await page.click('[data-act="task-new"]'); await page.fill('#kt', 'Test görevi'); await page.fill('#kg', '10'); await page.fill('#ku', 'km'); await page.click('#kok'); await page.waitForTimeout(100);

@@ -296,7 +296,7 @@ drop policy if exists config_read on public.app_config;
 create policy config_read on public.app_config for select using (auth.uid() is not null);
 -- the admin keeps the list of his own added games (links he tests first, then opens to everyone)
 drop policy if exists config_admin_games on public.app_config;
-create policy config_admin_games on public.app_config for all using (public.is_admin() and key = 'extra_games') with check (public.is_admin() and key = 'extra_games');
+create policy config_admin_games on public.app_config for all using (public.is_admin() and key in ('extra_games', 'awards')) with check (public.is_admin() and key in ('extra_games', 'awards'));
 
 -- which game was opened by whom and when (any game); only the admin and the person see it
 create table if not exists public.game_plays (

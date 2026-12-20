@@ -91,5 +91,8 @@ check(r.length >= 2 && r.every(x => x.tag === 'live-m1' && x.url === '#/ev/m1') 
 r = plan({ type: 'goal', rows: [{ event: { id: 'm1', opponent: 'SV Test', home: false }, goal: { min: 70, mine: false, us: 0, them: 1 } }], profiles: P });
 check(r.some(x => x.title.includes('SV Test 1:0 TTSC')), 'away goal against: score line from the home side');
 
+r = plan({ type: 'awards', rows: [{ season: '2026-07-01' }], profiles: P });
+check(r.length >= 2 && r.every(x => x.url === '#/stats/awards'), 'awards push to the whole club');
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');
