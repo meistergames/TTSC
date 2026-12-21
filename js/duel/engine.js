@@ -77,12 +77,14 @@ export function step(s, inputs, sport) {
   const fx = s.bfx?.kind, baseR = f.ballR * (fx === 'big' ? 2.1 : 1);
   b.r += (baseR - b.r) * Math.min(1, dt * 6);
   if (fx === 'wind') b.vx += s.bfx.dir * 650 * dt;
+  const px = b.x, py = b.y;
   b.vy += BALL_G * (fx === 'light' ? 0.32 : 1) * dt; b.vx *= 1 - 0.3 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.spin += b.vx * dt / b.r;
   if (b.x < b.r) { b.x = b.r; b.vx = -b.vx * 0.5; }
   if (b.x > f.W - b.r) { b.x = f.W - b.r; b.vx = -b.vx * 0.5; }
   if (b.y < b.r) { b.y = b.r; b.vy = -b.vy * 0.7; }
   if (b.y > f.ground - b.r) { b.y = f.ground - b.r; b.vy = Math.abs(b.vy) < 90 ? 0 : -b.vy * 0.68; b.vx *= 0.985; if (s.event == null && Math.abs(b.vy) > 200) s.event = 'bounce'; }
   for (const r of f.solids) if (bounceRect(b, r, 0.6)) s.event ||= 'post';
+  sport.constrain?.(s, px, py, dt);
   s.p.forEach(p => {
     if (bounceCircle(b, p.x, p.y, p.r, p.vx, p.vy, 0.75)) s.event ||= 'head';
     const ft = foot(p);

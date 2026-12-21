@@ -6,6 +6,21 @@ export const football = {
   id: 'football',
   field: { W, H, ground: GROUND, goalD: GOAL_D, headR: 36, ballR: 15, footH: 10, wallPad: 0,
     solids: [{ x: 0, y: BAR_Y, w: GOAL_D, h: 8 }, { x: W - GOAL_D, y: BAR_Y, w: GOAL_D, h: 8 }] },
+  // the top of each goal is a closed roof: a ball coming from above stays on top (it can't drop into the net
+  // from behind the bar), and a ball stuck up there in the corner is nudged back onto the pitch after a moment
+  constrain(s, px, py, dt) {
+    const b = s.ball;
+    for (const side of [0, 1]) {
+      const inX = side ? b.x > W - GOAL_D - b.r * 0.6 : b.x < GOAL_D + b.r * 0.6;
+      if (!inX) continue;
+      if (py + b.r <= BAR_Y + 6 && b.y + b.r > BAR_Y) { b.y = BAR_Y - b.r; if (b.vy > 0) b.vy = -b.vy * 0.45; }
+      const resting = b.y + b.r >= BAR_Y - 2 && b.y < BAR_Y && Math.abs(b.vy) < 120;
+      s.roofT = resting ? (s.roofT || 0) + dt : 0;
+      if (s.roofT > 1.2) { s.roofT = 0; b.vx = side ? -320 : 320; b.vy = -380; }
+      return;
+    }
+    s.roofT = 0;
+  },
   // a goal when the whole ball is behind the line and under the bar; left goal is player 0's own goal
   scored(s) {
     const b = s.ball;
