@@ -97,7 +97,7 @@ export function open(u) {
     fit(); addEventListener('resize', fit);
     el.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
     st.game = s;
-    // 3-2-1 before kick-off; on a phone held upright it waits until the phone is turned sideways
+    // 3-2-1 before kick-off (upright phones can play too; they just get a hint to turn sideways)
     let cd = 3.99, lastN = 0;
     const upright = () => matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
     const opts = { names, kits: [KITS.home, KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), boardText: `${CLUB.name} · DÜELLO`.toUpperCase(), targetText: t('du_to', { n: st.target }), goldenText: t('du_golden') };
@@ -106,10 +106,10 @@ export function open(u) {
       if (st.game !== s) { removeEventListener('resize', fit); return; }
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (cd > 0) {
-        if (!upright()) cd -= dt;
+        cd -= dt;
         const n = Math.ceil(cd - 1);
-        if (n !== lastN && !upright()) { lastN = n; sound(n > 0 ? 'beep' : 'whistle'); }
-        draw(c, s, opts); countdown(c, upright() ? '⟲' : n > 0 ? String(n) : t('du_go'), upright() ? t('du_turn') : '');
+        if (n !== lastN) { lastN = n; sound(n > 0 ? 'beep' : 'whistle'); }
+        draw(c, s, opts); countdown(c, n > 0 ? String(n) : t('du_go'), upright() ? t('du_turn') : '');
         st.raf = requestAnimationFrame(frame); return;
       }
       acc += dt;
