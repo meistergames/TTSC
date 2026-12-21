@@ -85,8 +85,8 @@ export function reload() {
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
     R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
-    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'), qNew('avatars', 'select=*'), qNew('album', 'select=*&order=day.desc,created_at.desc'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides, avatars, album]) => {
+    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'), qNew('avatars', 'select=*'), qNew('album', 'select=*&order=day.desc,created_at.desc'), qNew('duel', 'select=*'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides, avatars, album, duel]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -116,6 +116,7 @@ export function reload() {
     n.storyReports = sReports.map(x => ({ sid: x.story_id, uid: x.user_id }));
     n.album = album.map(a => ({ id: a.id, path: a.path, caption: a.caption || '', day: a.day, by: a.by }));
     n.avatars = Object.fromEntries(avatars.map(a => [a.user_id, a.path]));
+    n.duel = Object.fromEntries(duel.map(d => [d.user_id, { ...d.data, xp: d.xp }]));
     n.slides = slides.map(x => ({ id: x.id, title: x.title, sub: x.sub || '', link: x.link || '', path: x.path || null, until: x.until }));
     n.badges = badges.map(b => ({ uid: b.user_id, key: b.key, at: b.at }));
     n.bonusA = bonusA.map(a => ({ qid: a.question_id, uid: a.user_id, name: a.name || '', answer: a.answer }));
@@ -527,6 +528,14 @@ export const canClub = u => !!u && (isAdmin(u) || clubPosters().includes(u.id));
 export function setClubPosters(ids) {
   const value = JSON.stringify(ids); (db.config ||= {}).club_posters = value; persist();
   W(() => R.upsert('app_config', [{ key: 'club_posters', value }], 'key'));
+}
+// ---------- Düello progress: XP/level, career, stat points, chosen look (seen by the club, written by the owner) ----------
+export const duelOf = uid => { const d = (db.duel || {})[uid] || {}; return { xp: 0, games: 0, wins: 0, goals: 0, lg: 0, op: 0, pts: { shot: 0, speed: 0, jump: 0 }, free: 0, gear: {}, ...d, pts: { shot: 0, speed: 0, jump: 0, ...(d.pts || {}) }, gear: { ...(d.gear || {}) } }; };
+export function saveDuel(p) {
+  const u = me(); if (!u) return;
+  const { xp, ...data } = p; (db.duel ||= {})[u.id] = { ...data, xp }; persist();
+  if (mode === 'demo') return;
+  W(() => R.upsert('duel', [{ user_id: u.id, xp: Math.max(0, Math.round(xp)), data, updated_at: new Date().toISOString() }], 'user_id'));
 }
 export const album = (from = '0000', to = '9999') => (db.album || []).filter(a => a.day >= from && a.day <= to);
 export async function albumUrl(a) {

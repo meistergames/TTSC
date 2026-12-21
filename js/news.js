@@ -2,6 +2,9 @@
 // who(u, S): who the news is for (null = everyone in the club). A slide shows for 21 days, until the person taps it.
 // Texts in all four languages; keep the title short (one line on a phone).
 export const NEWS = [
+  { id: 'duello-kariyer', date: '2026-12-21', icon: '🏆', c: '#B8861B', link: '#/games',
+    title: { tr: 'Düello: Kariyer ve dolap', de: 'Düello: Karriere und Spind', en: 'Düello: Career and locker', fr: 'Düello : carrière et vestiaire' },
+    sub: { tr: 'Kreisklasse’den Bundesliga’ya yüksel, seviye atla, yeni ayakkabılar aç. Piyasa değerin ne kadar?', de: 'Von der Kreisklasse in die Bundesliga, Level aufsteigen, neue Schuhe freischalten. Wie hoch ist dein Marktwert?', en: 'Climb from the Kreisklasse to the Bundesliga, level up, unlock new boots. What’s your market value?', fr: 'De la Kreisklasse à la Bundesliga, monte de niveau, débloque des chaussures. Quelle est ta valeur ?' } },
   { id: 'duello-kaos', date: '2026-12-21', icon: '🌪️', c: '#6B2BD9', link: '#/games',
     title: { tr: 'Düello: Kaos modu', de: 'Düello: Chaos-Modus', en: 'Düello: Chaos mode', fr: 'Düello : mode Chaos' },
     sub: { tr: 'Tribün sahaya bomba, buz topu, motor yağı atıyor! Konfeti, düdük ve yuhalama da var.', de: 'Die Tribüne wirft Bomben, Eisbälle und Motoröl! Dazu Konfetti, Tröte und Buhrufe.', en: 'The stands throw bombs, ice balls and engine oil! Plus confetti, horns and boos.', fr: 'Les tribunes lancent bombes, boules de glace et huile ! Plus confettis, trompettes et huées.' } },

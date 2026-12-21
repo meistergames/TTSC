@@ -56,24 +56,28 @@ function goalFront(c) {
     c.fillStyle = '#f4f4f4'; c.fillRect(x0, BAR_Y, GOAL_D, 8); c.fillRect(post - 4, BAR_Y, 8, GROUND - BAR_Y);
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x0, BAR_Y + 6, GOAL_D, 2); });
 }
-function ball(c, b) {
+function ball(c, b, st) {
+  st ||= { c: '#ffffff', p: '#16161a' };
   // shadow on the ground
   const h = Math.max(0, GROUND - b.y), k = Math.max(0.25, 1 - h / 400);
   c.fillStyle = `rgba(0,0,0,${0.35 * k})`; c.beginPath(); c.ellipse(b.x, GROUND + 3, b.r * k * 1.1, 4 * k, 0, 0, 7); c.fill();
   c.save(); c.translate(b.x, b.y); c.rotate(b.spin);
-  c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, b.r, 0, 7); c.fill();
-  c.fillStyle = '#16161a'; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.57; c.lineTo(Math.cos(a) * b.r * 0.42, Math.sin(a) * b.r * 0.42); } c.fill();
+  c.fillStyle = st.c; c.beginPath(); c.arc(0, 0, b.r, 0, 7); c.fill();
+  c.fillStyle = st.p; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.57; c.lineTo(Math.cos(a) * b.r * 0.42, Math.sin(a) * b.r * 0.42); } c.fill();
   for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.63; c.beginPath(); c.arc(Math.cos(a) * b.r * 0.98, Math.sin(a) * b.r * 0.98, b.r * 0.3, 0, 7); c.fill(); }
   c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, b.r - 0.7, 0, 7); c.stroke();
   c.restore();
 }
+// a colour or a gradient (list of colours) across a width
+const paint = (c, v, w) => { if (!Array.isArray(v)) return v; const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); v.forEach((col, i) => g.addColorStop(i / (v.length - 1), col)); return g; };
 // a player: shoe + big head (photo in a ring of the team colour, or a drawn face with a headband)
 function player(c, p, look, kit, img) {
   const ft = foot(p);
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(p.x, GROUND + 3, p.r * 0.9, 6, 0, 0, 7); c.fill();
   // shoe
   c.save(); c.translate(ft.x, ft.y); c.scale(p.dir, 1); c.rotate(-ft.a * 0.8);
-  c.fillStyle = kit.shoe; c.beginPath(); c.ellipse(4, 0, 19, 10, 0, 0, 7); c.fill();
+  c.fillStyle = paint(c, kit.shoe, 38); c.beginPath(); c.ellipse(4, 0, 19, 10, 0, 0, 7); c.fill();
+  if (kit.shine && Math.sin(Date.now() / 180) > 0.4) { c.fillStyle = '#fff'; c.beginPath(); c.arc(12, -4, 2.5, 0, 7); c.fill(); }
   c.fillStyle = '#fff'; c.fillRect(-6, -3, 16, 3); c.fillStyle = '#111'; c.fillRect(-12, 7, 32, 3);
   c.restore();
   // head
@@ -81,11 +85,11 @@ function player(c, p, look, kit, img) {
   if (img && img.complete && img.naturalWidth) {
     c.save(); c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.clip();
     const s = Math.max(p.r * 2 / img.naturalWidth, p.r * 2 / img.naturalHeight); c.drawImage(img, -img.naturalWidth * s / 2, -img.naturalHeight * s / 2, img.naturalWidth * s, img.naturalHeight * s); c.restore();
-    c.lineWidth = 6; c.strokeStyle = kit.main; c.beginPath(); c.arc(0, 0, p.r - 2, 0, 7); c.stroke();
+    c.lineWidth = 6; c.strokeStyle = paint(c, kit.band || kit.main, p.r * 2); c.beginPath(); c.arc(0, 0, p.r - 2, 0, 7); c.stroke();
   } else {
     c.fillStyle = kit.skin; c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.fill();
     c.fillStyle = kit.hair; c.beginPath(); c.arc(0, -4, p.r, Math.PI * 1.03, Math.PI * 1.97); c.fill();
-    c.fillStyle = kit.main; c.fillRect(-p.r, -p.r * 0.42, p.r * 2, p.r * 0.28);
+    c.fillStyle = paint(c, kit.band || kit.main, p.r * 2); c.fillRect(-p.r, -p.r * 0.42, p.r * 2, p.r * 0.28);
     c.fillStyle = kit.alt; c.fillRect(-p.r, -p.r * 0.2, p.r * 2, 3);
     // eyes follow the ball
     const ex = Math.max(-1, Math.min(1, (look.x - p.x) / 200)), ey = Math.max(-1, Math.min(1, (look.y - p.y) / 200));
@@ -101,7 +105,7 @@ export function draw(c, s, o) {
   chaosGround(c, s);
   s.p.forEach((p, i) => { player(c, p, s.ball, o.kits[i], o.imgs[i]); effects(c, p, s.t); });
   chaosAir(c, s);
-  ball(c, s.ball);
+  ball(c, s.ball, o.ballStyle);
   goalFront(c);
   // scoreboard
   const m = Math.floor(Math.ceil(s.left) / 60), sec = String(Math.ceil(s.left) % 60).padStart(2, '0');

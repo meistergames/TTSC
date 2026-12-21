@@ -7,7 +7,7 @@ const G = 1900, BALL_G = 1350, SPEED = 410, JUMP = 760, KICK_T = 0.22, BALL_MAX 
 
 export function newState(sport, opts = {}) {
   const f = sport.field;
-  const pl = side => ({ side, x: 0, y: 0, vx: 0, vy: 0, r: f.headR, dir: side ? -1 : 1, onGround: true, kickT: 0, hit: false, jumpHeld: false, stun: 0, freeze: 0, slide: 0, trip: 0, tripDir: 0 });
+  const pl = side => ({ side, x: 0, y: 0, vx: 0, vy: 0, r: f.headR, dir: side ? -1 : 1, onGround: true, kickT: 0, hit: false, jumpHeld: false, stun: 0, freeze: 0, slide: 0, trip: 0, tripDir: 0, mods: (opts.mods || [])[side] || { kick: 1, speed: 1, jump: 1 } });
   const s = { sport: sport.id, f, t: 0, left: opts.length || 180, target: opts.target || 0, finish: false, score: [0, 0], p: [pl(0), pl(1)], ball: { x: 0, y: 0, vx: 0, vy: 0, r: f.ballR, spin: 0 }, pause: 0, event: null, over: false, golden: false, chaos: null, chaosCool: 0, bfx: null, cev: null };
   kickoff(s, Math.random() < 0.5 ? 1 : -1);
   return s;
@@ -52,11 +52,11 @@ export function step(s, inputs, sport) {
     if (p.stun > 0) p.stun -= dt; if (p.freeze > 0) p.freeze -= dt;
     const busy = p.stun > 0 || p.freeze > 0 || p.slide || p.trip > 0;
     const inp = busy ? {} : inputs[i] || {};
-    const want = ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) * SPEED * (inp.sp || 1);
+    const want = ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) * SPEED * (inp.sp || 1) * p.mods.speed;
     if (p.slide) p.vx = p.slide * 720;
     else if (p.trip > 0) { p.trip -= dt; p.vx = p.tripDir * 520 * (0.3 + p.trip / 0.7); }
     else p.vx += (want - p.vx) * Math.min(1, dt * (busy ? 6 : 18));
-    if (inp.j && p.onGround && !p.jumpHeld) { p.vy = -JUMP; p.onGround = false; }
+    if (inp.j && p.onGround && !p.jumpHeld) { p.vy = -JUMP * p.mods.jump; p.onGround = false; }
     p.jumpHeld = !!inp.j;
     if (inp.k && p.kickT <= 0) { p.kickT = KICK_T; p.hit = false; s.event = 'kick'; }
     if (p.kickT > 0) p.kickT -= dt;
@@ -87,7 +87,7 @@ export function step(s, inputs, sport) {
     if (bounceCircle(b, p.x, p.y, p.r, p.vx, p.vy, 0.75)) s.event ||= 'head';
     const ft = foot(p);
     if (p.kickT > 0 && !p.hit && Math.hypot(b.x - ft.x, b.y - ft.y) < b.r + ft.r + 10) {
-      p.hit = true; const low = b.y > p.y; b.vx = p.dir * (low ? 760 : 700) + p.vx * 0.3; b.vy = low ? -680 : -300; s.event = 'shot';
+      p.hit = true; const low = b.y > p.y; b.vx = p.dir * (low ? 760 : 700) * p.mods.kick + p.vx * 0.3; b.vy = (low ? -680 : -300) * (0.6 + 0.4 * p.mods.kick); s.event = 'shot';
     } else if (bounceCircle(b, ft.x, ft.y, ft.r, p.vx, p.vy, 0.5)) s.event ||= 'touch';
   });
   chaosStep(s, dt);
@@ -154,14 +154,16 @@ function chaosStep(s, dt) {
   }
 }
 
+// a value for a (possibly fractional) level from [easy, medium, hard]; above 2 keeps going a little
+const L = (lv, a) => { const i = Math.min(1, Math.max(0, Math.floor(lv))), f = lv - i; return a[i] + (a[i + 1] - a[i]) * f; };
 // computer player for side 1 (or 0). level 0 easy, 1 medium, 2 hard. Returns an input; keeps its own memory in ai.
 export function cpu(s, i, level, ai) {
   const p = s.p[i], o = s.p[1 - i], b = s.ball, f = s.f, dir = p.dir, own = i ? f.W : 0;
   ai.t = (ai.t || 0) - STEP;
   if (ai.t > 0 && ai.inp) return ai.inp;
-  ai.t = [0.22, 0.11, 0.04][level];
-  const inp = { l: false, r: false, j: false, k: false, sp: [0.72, 0.88, 1][level] };
-  const lead = [0.05, 0.15, 0.25][level], bx = b.x + b.vx * lead;
+  ai.t = L(level, [0.22, 0.11, 0.04]);
+  const inp = { l: false, r: false, j: false, k: false, sp: L(level, [0.72, 0.88, 1]) };
+  const lead = L(level, [0.05, 0.15, 0.25]), bx = b.x + b.vx * lead;
   const behind = (bx - p.x) * dir < p.r * 0.3; // the ball is level with me or between me and my own goal
   const near = Math.abs(b.x - p.x) < p.r + b.r + 70;
   const guard = own + dir * (f.goalD + p.r + 20);
@@ -171,20 +173,20 @@ export function cpu(s, i, level, ai) {
     // get between the ball and my goal; jump at balls that would fly over me
     target = b.x + b.vx * 0.3 - dir * (p.r + b.r + 25);
     if ((target - guard) * dir < 0) target = guard;
-    if (Math.abs(b.x - p.x) < 170 && b.y < p.y - p.r * 0.6 && Math.random() < [0.3, 0.7, 0.95][level]) inp.j = true;
+    if (Math.abs(b.x - p.x) < 170 && b.y < p.y - p.r * 0.6 && Math.random() < L(level, [0.3, 0.7, 0.95])) inp.j = true;
   } else if (behind) {
     // get back to the goal side of the ball; hop over it instead of pushing it into my own goal
     target = bx - dir * (p.r + b.r + 45);
-    if (near && b.y > p.y - p.r * 1.4 && Math.abs(b.vx) < 250 && Math.random() < [0.4, 0.8, 1][level]) inp.j = true;
-  } else if (Math.abs(o.x - b.x) + 40 < Math.abs(p.x - b.x) && (b.x - own) * dir < f.W * 0.6 && Math.random() < [0.2, 0.5, 0.8][level]) {
+    if (near && b.y > p.y - p.r * 1.4 && Math.abs(b.vx) < 250 && Math.random() < L(level, [0.4, 0.8, 1])) inp.j = true;
+  } else if (Math.abs(o.x - b.x) + 40 < Math.abs(p.x - b.x) && (b.x - own) * dir < f.W * 0.6 && Math.random() < L(level, [0.2, 0.5, 0.8])) {
     target = guard; // the other one gets there first: guard the goal
   } else target = bx - dir * (p.r * 0.95); // attack: stand just behind the ball
   if (level === 0) target += Math.sin(s.t * 2.3) * 40;
   const gap = target - p.x;
   if (Math.abs(gap) > 10) { if (gap > 0) inp.r = true; else inp.l = true; }
   const dx = (b.x - p.x) * dir, dy = p.y - b.y;
-  if (!behind && dx > -10 && dx < 140 && dy > 30 && dy < 220 && Math.abs(b.vx) < 900 && Math.random() < [0.25, 0.6, 0.9][level]) inp.j = true;
+  if (!behind && dx > -10 && dx < 140 && dy > 30 && dy < 220 && Math.abs(b.vx) < 900 && Math.random() < L(level, [0.25, 0.6, 0.9])) inp.j = true;
   const ft = foot(p);
-  if (!behind && Math.hypot(b.x - ft.x, b.y - ft.y) < [60, 75, 85][level] && Math.random() < [0.35, 0.7, 0.95][level]) inp.k = true;
+  if (!behind && Math.hypot(b.x - ft.x, b.y - ft.y) < L(level, [60, 75, 85]) && Math.random() < L(level, [0.35, 0.7, 0.95])) inp.k = true;
   ai.inp = inp; return inp;
 }

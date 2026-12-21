@@ -1,10 +1,11 @@
 // Düello: 1-on-1 head-ball game. Now: against the computer. Next: two phones online, then club tournaments.
 // The engine (js/duel/engine.js) is sport-neutral; football lives in js/duel/football.js.
-import { t } from './i18n.js';
+import { t, locale } from './i18n.js';
 import * as S from './store.js';
 import { CLUB } from './club.js';
 import { STEP, newState, step, cpu, throwChaos, canThrow, CHAOS } from './duel/engine.js';
 import { football, draw } from './duel/football.js';
+import * as CR from './duel/career.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KITS = {
@@ -90,6 +91,27 @@ function countdown(c, big, small) {
   if (small) { c.font = '600 28px "Barlow Condensed", sans-serif'; c.fillText(small, 500, 360); }
   c.restore();
 }
+// goal celebrations from the locker
+function burstDraw(c, list, dt) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const b = list[i]; b.t += dt; if (b.t > 1.6) { list.splice(i, 1); continue; }
+    if (b.kind === 'fireworks') {
+      b.parts ||= Array.from({ length: 3 }, (_, k) => ({ x: 250 + k * 250, y: 140 + (k % 2) * 60, c: ['#ff4d4d', '#ffd23f', '#5ad1ff'][k], at: k * 0.25 }));
+      for (const f of b.parts) { const u = b.t - f.at; if (u < 0 || u > 1.2) continue; c.globalAlpha = 1 - u / 1.2; c.fillStyle = f.c;
+        for (let j = 0; j < 18; j++) { const a = j / 18 * 6.283, r = 20 + u * 140; c.beginPath(); c.arc(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r + u * u * 40, 3.5, 0, 7); c.fill(); } }
+      c.globalAlpha = 1;
+    } else if (b.kind === 'lightning') {
+      if (b.t < 0.18 || (b.t > 0.3 && b.t < 0.4)) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, 1000, 560); }
+      if (b.t < 0.6) { c.strokeStyle = '#fff6a8'; c.lineWidth = 6; c.beginPath(); let x = 500, y = 0; c.moveTo(x, y); b.zig ||= Array.from({ length: 8 }, () => (Math.random() - 0.5) * 90);
+        b.zig.forEach((d, k) => { x += d; y += 60; c.lineTo(x, y); }); c.stroke(); }
+    } else if (b.kind === 'stars') {
+      b.parts ||= Array.from({ length: 26 }, () => ({ x: 500, y: 300, vx: (Math.random() - 0.5) * 700, vy: -300 - Math.random() * 400 }));
+      c.font = '26px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (const f of b.parts) { f.vy += 700 * dt; f.x += f.vx * dt; f.y += f.vy * dt; c.globalAlpha = Math.max(0, 1 - b.t / 1.6); c.fillText('⭐', f.x, f.y); }
+      c.globalAlpha = 1;
+    }
+  }
+}
 let cur = null;
 export function open(u) {
   cur?.close();
@@ -104,12 +126,28 @@ export function open(u) {
   const ku = e => { keys[e.code] = false; };
   document.addEventListener('keydown', kd); document.addEventListener('keyup', ku);
 
+  // the look I wear: club colours unless I picked something from the locker
+  const myKit = prof => { const sh = CR.gearOf(prof, 'shoe'), bd = CR.gearOf(prof, 'band');
+    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, shine: !!sh.shine, band: bd.g || bd.c || null }; };
+  const swatch = (kind, g) => kind === 'fx' ? `<span class="du-sw fx">${g.e}</span>` : kind === 'ball' ? `<span class="du-sw ball" style="--a:${g.c};--b:${g.p}"></span>`
+    : `<span class="du-sw ${kind}" style="background:${g.g ? `linear-gradient(90deg,${g.g.join(',')})` : g.c || CLUB.colors.accent}"></span>`;
+  const bar = (n, max) => `<span class="du-bar">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
+
   function menu() {
     cancelAnimationFrame(st.raf); st.game = null;
-    const r = record();
+    const r = record(), prof = S.duelOf(u.id), lv = CR.level(prof.xp), lo = CR.xpAt(lv), hi = CR.xpAt(lv + 1), opp = CR.opponent(prof);
     el.innerHTML = `<div class="du-menu"><button class="du-x" data-d="x" aria-label="×">×</button>
-      <h1>DÜELLO</h1><p class="du-sub">${t('du_intro')}</p>
-      <div class="du-card"><h2>${t('du_cpu')}</h2>
+      <h1>DÜELLO</h1>
+      <div class="du-card du-me"><div class="du-me-row"><b class="du-lv">${t('du_lvl', { n: lv })}</b><span class="du-xp"><i style="width:${Math.round((prof.xp - lo) / (hi - lo) * 100)}%"></i></span><small>${prof.xp - lo} / ${hi - lo} XP</small></div>
+        <div class="du-mv"><span>${t('du_mv')}</span><b>${CR.money(CR.marketValue(prof), locale())}</b></div></div>
+      <div class="du-card"><h2>🏆 ${t('du_career')}</h2>
+        <p class="du-rec">${t('du_career_hint')}</p>
+        <div class="du-lg"><b>${prof.champ ? '👑 ' : ''}${opp.league}</b><span class="du-dots">${[0, 1, 2].map(i => `<i class="${i < opp.op ? 'on' : i === opp.op ? 'cur' : ''}"></i>`).join('')}</span></div>
+        <p class="du-next">${t('du_next', { o: esc(opp.name) })}</p>
+        ${['shot', 'speed', 'jump'].map(k => `<div class="du-stat"><span>${t('du_st_' + k)}</span>${bar(prof.pts[k], CR.MAX_PTS)}${prof.free > 0 && prof.pts[k] < CR.MAX_PTS ? `<button class="du-plus" data-d="pt" data-v="${k}" aria-label="+">+</button>` : ''}</div>`).join('')}
+        ${prof.free > 0 ? `<p class="du-free">${t('du_pts_free', { n: prof.free })}</p>` : ''}
+        <button class="du-go" data-d="career">${t('du_career_play')}</button></div>
+      <div class="du-card"><h2>⚡ ${t('du_quick')}</h2>
         <div class="du-lbl">${t('du_level')}</div><div class="du-chips">${['du_easy', 'du_mid', 'du_hard'].map((k, i) => `<button class="du-chip ${st.level === i ? 'on' : ''}" data-d="lvl" data-v="${i}">${t(k)}</button>`).join('')}</div>
         <div class="du-lbl">${t('du_mode')}</div><div class="du-chips">${['normal', 'chaos'].map(m => `<button class="du-chip ${st.mode === m ? 'on' : ''}" data-d="mode" data-v="${m}">${m === 'chaos' ? '🌪️ ' : ''}${t('du_' + m)}</button>`).join('')}</div>
         ${st.mode === 'chaos' ? `<p class="du-rec">${t('du_chaos_hint')}</p>` : ''}
@@ -117,16 +155,24 @@ export function open(u) {
         <p class="du-rec">${t('du_target_hint')}</p>
         ${r.w || r.d || r.l ? `<p class="du-rec">${t('du_record', { w: r.w || 0, d: r.d || 0, l: r.l || 0 })}</p>` : ''}
         <button class="du-go" data-d="play">${t('du_start')}</button></div>
+      <div class="du-card"><h2>👟 ${t('du_locker')}</h2><p class="du-rec">${t('du_locker_hint')}</p>
+        ${Object.entries(CR.GEAR).map(([kind, list]) => `<div class="du-lbl">${t('du_g_' + kind)}</div><div class="du-gear">${list.map(g => {
+          const open = g.lv <= lv, on = CR.gearOf(prof, kind).id === g.id;
+          return `<button class="du-g ${on ? 'on' : ''} ${open ? '' : 'lock'}" ${open ? `data-d="gear" data-k="${kind}" data-v="${g.id}"` : 'disabled'}>${swatch(kind, g)}${open ? '' : `<small>🔒 ${g.lv}</small>`}</button>`; }).join('')}</div>`).join('')}</div>
       <div class="du-card off"><h2>${t('du_online')}</h2><span>${t('du_soon')}</span></div>
       <div class="du-card off"><h2>${t('du_cup')}</h2><span>${t('du_soon')}</span></div>
       <p class="du-keys">${t('du_keys')}</p></div>`;
   }
 
-  function play() {
+  function play(career = false) {
     S.logPlay('Düello');
     football.accent = CLUB.colors.accent;
-    const s = newState(football, { length: 180, target: st.target }), ai = {};
-    const names = [me.name, t('du_cpu_name')], chaos = st.mode === 'chaos';
+    const prof = S.duelOf(u.id), lv = CR.level(prof.xp), opp = career ? CR.opponent(prof) : null;
+    const target = career ? 5 : st.target, aiLv = career ? opp.lv : st.level;
+    // stat points only count in the career; quick matches are equal (as online and tournaments will be)
+    const s = newState(football, { length: 180, target, mods: career ? [CR.statMods(prof.pts), opp.mods] : [] }), ai = {};
+    const names = [`${me.name} · ${lv}`, career ? opp.name : t('du_cpu_name')], chaos = !career && st.mode === 'chaos';
+    st.run = { career, opp, target, aiLv };
     el.innerHTML = `<div class="du-stage"><canvas class="du-cv"></canvas><button class="du-x du-pause" data-d="menu" aria-label="×">×</button>
       <p class="du-turn">${t('du_turn')}</p>
       <div class="du-fan">${[['confetti', '🎉'], ['horn', '📣'], ['boo', '👎'], ['cheer', '🙌']].map(([k, e]) => `<button data-f="${k}" aria-label="${t('du_fan_' + k)}">${e}</button>`).join('')}${chaos ? `<button data-f="throw" class="thr" aria-label="${t('du_throw')}">🎲<i>3</i></button>` : ''}</div>
@@ -173,7 +219,11 @@ export function open(u) {
     // 3-2-1 before kick-off (upright phones can play too; they just get a hint to turn sideways)
     let cd = 3.99, lastN = 0;
     const upright = () => matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
-    const opts = { names, kits: [KITS.home, KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), boardText: `${CLUB.name} · DÜELLO`.toUpperCase(), targetText: t('du_to', { n: st.target }), goldenText: t('du_golden') };
+    const ballSt = CR.gearOf(prof, 'ball'), fxSt = CR.gearOf(prof, 'fx').id;
+    // my goal celebration from the locker
+    const goalFx = () => { if (fxSt === 'confetti') confettiBurst(conf); else bursts.push({ kind: fxSt, t: 0 }); };
+    const bursts = [];
+    const opts = { ballStyle: ballSt, names, kits: [myKit(prof), career ? opp.kit : KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), boardText: `${CLUB.name} · DÜELLO`.toUpperCase(), targetText: t('du_to', { n: target }), goldenText: t('du_golden') };
     let last = performance.now(), acc = 0;
     const frame = now => {
       if (st.game !== s) { removeEventListener('resize', fit); return; }
@@ -188,14 +238,14 @@ export function open(u) {
       acc += dt;
       while (acc >= STEP) {
         const mine = { l: touch.l || keys.KeyA || keys.ArrowLeft, r: touch.r || keys.KeyD || keys.ArrowRight, j: touch.j || keys.KeyW || keys.ArrowUp, k: touch.k || keys.Space || keys.KeyS || keys.ArrowDown };
-        step(s, [mine, cpu(s, 1, st.level, ai)], football); acc -= STEP;
-        if (s.event) { sound(s.event); if (s.event === 'goal' && s.lastGoal === 0) confettiBurst(conf); }
+        step(s, [mine, cpu(s, 1, aiLv, ai)], football); acc -= STEP;
+        if (s.event) { sound(s.event); if (s.event === 'goal' && s.lastGoal === 0) goalFx(); }
         if (s.cev && ['boom', 'frozen', 'slip'].includes(s.cev.type)) sound(s.cev.type);
         if (chaos && crowdPlan.done < crowdPlan.n && s.t >= crowdPlan.next && canThrow(s) && throwOne('crowd')) { crowdPlan.done++; crowdPlan.next = s.t + 14 + Math.random() * 12; }
         if (chaos && s.t >= crowdPlan.fanNext) { fan(Math.random() < 0.6 ? 'confetti' : 'horn'); crowdPlan.fanNext = s.t + 18 + Math.random() * 20; }
         if (s.over) break;
       }
-      draw(c, s, opts); confettiDraw(c, conf, dt);
+      draw(c, s, opts); confettiDraw(c, conf, dt); burstDraw(c, bursts, dt);
       if (fx.boo > 0) { fx.boo -= dt; c.save(); c.globalAlpha = Math.min(1, fx.boo * 2); c.translate(500 + Math.sin(now / 25) * 8, 230 + Math.cos(now / 31) * 5); c.rotate(Math.sin(now / 60) * 0.05);
         c.font = '800 96px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 10; c.strokeStyle = '#000'; c.strokeText(t('du_boo_text'), 0, 0); c.fillStyle = '#ff5a5a'; c.fillText(t('du_boo_text'), 0, 0); c.restore(); }
       if (s.over) { sound('end'); setTimeout(() => result(s), 700); return; }
@@ -206,11 +256,27 @@ export function open(u) {
 
   function result(s) {
     if (st.game !== s) return;
-    const [a, b] = s.score, k = a > b ? 'w' : a === b ? 'd' : 'l'; saveRecord(k);
+    const run = st.run, [a, b] = s.score, k = a > b ? 'w' : a === b ? 'd' : 'l';
+    if (!run.career) saveRecord(k);
     st.game = null;
-    el.innerHTML = `<div class="du-menu du-end ${k}"><div class="du-big">${k === 'w' ? '🏆' : k === 'd' ? '🤝' : '😤'}</div><h1>${t(k === 'w' ? 'du_win' : k === 'd' ? 'du_draw' : 'du_lose')}</h1>
-      <div class="du-final"><span>${esc(me.name)}</span><b>${a} : ${b}</b><span>${esc(t('du_cpu_name'))}</span></div>
-      <button class="du-go" data-d="play">${t('du_again')}</button><button class="du-ghost" data-d="menu">${t('du_menu')}</button></div>`;
+    // XP, level, career step, market value — saved on the server so it follows you to any phone
+    const prof = S.duelOf(u.id), lvBefore = CR.level(prof.xp), mvBefore = CR.marketValue(prof);
+    const gain = CR.xpGain({ won: k === 'w', draw: k === 'd', goals: a, diff: run.career ? run.aiLv : run.aiLv, career: run.career });
+    prof.xp += gain; prof.games = (prof.games || 0) + 1; prof.goals = (prof.goals || 0) + a; if (k === 'w') prof.wins = (prof.wins || 0) + 1;
+    const cstep = run.career ? CR.careerResult(prof, k === 'w') : {};
+    S.saveDuel(prof);
+    const lvAfter = CR.level(prof.xp), mvAfter = CR.marketValue(prof), next = CR.opponent(prof);
+    const lines = [`<p class="du-gain">+${gain} XP</p>`];
+    if (lvAfter > lvBefore) lines.push(`<p class="du-up">⬆️ ${t('du_lvlup', { n: lvAfter })}</p>`);
+    if (cstep.promoted) lines.push(`<p class="du-up">🎉 ${t('du_promo', { l: next.league })}</p>`);
+    if (cstep.champion) lines.push(`<p class="du-up">👑 ${t('du_champ')}</p>`);
+    if (run.career && k === 'w') lines.push(`<p class="du-rec">${t('du_pt_won')}</p>`);
+    if (mvAfter !== mvBefore) lines.push(`<p class="du-rec">${t('du_mv')}: <b>${CR.money(mvAfter, locale())}</b></p>`);
+    el.innerHTML = `<div class="du-menu du-end ${k}"><div class="du-big">${cstep.champion ? '👑' : k === 'w' ? '🏆' : k === 'd' ? '🤝' : '😤'}</div><h1>${t(k === 'w' ? 'du_win' : k === 'd' ? 'du_draw' : 'du_lose')}</h1>
+      <div class="du-final"><span>${esc(me.name)}</span><b>${a} : ${b}</b><span>${esc(run.career ? run.opp.name : t('du_cpu_name'))}</span></div>
+      ${lines.join('')}
+      ${run.career ? `<button class="du-go" data-d="career">${k === 'w' ? t('du_continue') + ' · ' + esc(next.name) : t('du_retry')}</button>` : `<button class="du-go" data-d="play">${t('du_again')}</button>`}
+      <button class="du-ghost" data-d="menu">${t('du_menu')}</button></div>`;
   }
 
   el.onclick = e => {
@@ -222,6 +288,9 @@ export function open(u) {
       case 'target': st.target = +v; S.setPref('duel-target', v); menu(); break;
       case 'mode': st.mode = v; S.setPref('duel-mode', v); menu(); break;
       case 'play': play(); break;
+      case 'career': play(true); break;
+      case 'pt': { const p = S.duelOf(u.id); if (p.free > 0 && p.pts[v] < CR.MAX_PTS) { p.pts[v]++; p.free--; S.saveDuel(p); } menu(); break; }
+      case 'gear': { const p = S.duelOf(u.id); p.gear[b.dataset.k] = v; S.saveDuel(p); menu(); break; }
     }
   };
   menu();

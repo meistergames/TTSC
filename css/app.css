@@ -885,3 +885,36 @@ body.playing .toast { z-index: 50; }
 .du-toast { position: absolute; top: 64px; left: 50%; transform: translate(-50%, -10px); background: rgba(10,10,14,.85); color: #fff; padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 15px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 4; white-space: nowrap; }
 .du-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (orientation: portrait) { .du-toast { top: 50px; } }
+/* Düello: level, market value, career, locker */
+.du-me { gap: 8px; }
+.du-me-row { display: flex; align-items: center; gap: 10px; }
+.du-lv { background: #F2C14E; color: #1a1200; border-radius: 8px; padding: 3px 9px; font-size: 15px; white-space: nowrap; }
+.du-xp { flex: 1; height: 10px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
+.du-xp i { display: block; height: 100%; background: linear-gradient(90deg, #F2C14E, #ffe39a); border-radius: 6px; }
+.du-me-row small { opacity: .65; font-size: 12px; white-space: nowrap; }
+.du-mv { display: flex; justify-content: space-between; align-items: baseline; }
+.du-mv span { opacity: .7; font-size: 13px; } .du-mv b { font-family: 'Barlow Condensed', sans-serif; font-size: 26px; color: #7CF29A; }
+.du-lg { display: flex; justify-content: space-between; align-items: center; } .du-lg b { font-size: 18px; }
+.du-dots { display: flex; gap: 6px; } .du-dots i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.15); }
+.du-dots i.on { background: #7CF29A; } .du-dots i.cur { background: #F2C14E; box-shadow: 0 0 0 3px rgba(242,193,78,.3); }
+.du-next { margin: 0; opacity: .85; }
+.du-stat { display: grid; grid-template-columns: 92px 1fr 34px; align-items: center; gap: 8px; font-size: 14px; }
+.du-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; } .du-bar i { height: 9px; border-radius: 3px; background: rgba(255,255,255,.1); } .du-bar i.on { background: #C8102E; }
+.du-plus { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #F2C14E; color: #1a1200; font-size: 20px; font-weight: 800; cursor: pointer; }
+.du-free { margin: 0; color: #F2C14E; font-size: 13px; font-weight: 700; }
+.du-gear { display: flex; flex-wrap: wrap; gap: 8px; }
+.du-g { width: 54px; height: 54px; border-radius: 12px; border: 2px solid rgba(255,255,255,.12); background: #0e0e12; display: grid; place-items: center; position: relative; cursor: pointer; padding: 0; }
+.du-g.on { border-color: #F2C14E; box-shadow: 0 0 0 3px rgba(242,193,78,.25); }
+.du-g.lock { opacity: .45; cursor: default; }
+.du-g small { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 10px; color: #fff; text-align: center; }
+.du-sw { display: block; }
+.du-sw.shoe { width: 34px; height: 16px; border-radius: 10px 10px 6px 6px; }
+.du-sw.band { width: 36px; height: 10px; border-radius: 3px; }
+.du-sw.ball { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, var(--b) 0 28%, var(--a) 30%); border: 1px solid rgba(0,0,0,.3); }
+.du-sw.fx { font-size: 24px; }
+.du-g.lock .du-sw { margin-top: -10px; }
+.du-gain { font-family: 'Barlow Condensed', sans-serif; font-size: 30px; font-weight: 800; color: #F2C14E; margin: 0; }
+.du-up { margin: 0; font-weight: 700; color: #7CF29A; }
+.du-prof { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; color: #fff; cursor: pointer; text-align: left; margin: 12px 0 4px; background: linear-gradient(110deg, #2a0a12, #141419 60%); }
+.du-prof > b { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; letter-spacing: .05em; color: #ff6b6b; }
+.du-prof span { font-size: 14px; opacity: .9; } .du-prof span b { color: #7CF29A; }

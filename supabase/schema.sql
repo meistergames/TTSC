@@ -534,6 +534,19 @@ drop policy if exists avatars_own on public.avatars;
 create policy avatars_own on public.avatars for all using (user_id = auth.uid() or public.is_admin())
   with check (user_id = auth.uid() and public.is_club() and split_part(path, '/', 1) = auth.uid()::text);
 
+-- ---------- Düello progress (level, career, stat points, look). Seen by the club, only the owner writes ----------
+create table if not exists public.duel (
+  user_id uuid primary key default auth.uid() references public.profiles (id) on delete cascade,
+  xp integer not null default 0 check (xp >= 0 and xp < 100000000),
+  data jsonb not null default '{}'::jsonb check (jsonb_typeof(data) = 'object' and pg_column_size(data) < 4000),
+  updated_at timestamptz not null default now()
+);
+alter table public.duel enable row level security;
+drop policy if exists duel_read on public.duel;
+create policy duel_read on public.duel for select using (public.is_club());
+drop policy if exists duel_own on public.duel;
+create policy duel_own on public.duel for all using (user_id = auth.uid()) with check (user_id = auth.uid() and public.is_club());
+
 -- ---------- club account and club album ----------
 -- The admin and the people he names (app_config 'club_posters' = JSON list of user ids) post as the club:
 -- club stories show the crest and the club's name, and every club story is also kept in the club album

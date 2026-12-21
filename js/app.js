@@ -1,6 +1,7 @@
 import { CLUB } from './club.js';
 import * as DK from './deck.js';
 import { NEWS } from './news.js';
+import { level as duelLevel, marketValue, money, LEAGUES as DUEL_LEAGUES } from './duel/career.js';
 import { t, T, setLang, getLang, locale, LANGS, TAGS, FB_TAGS, REASONS } from './i18n.js';
 import * as S from './store.js';
 
@@ -234,8 +235,10 @@ function viewDemoLogin() {
 const badgeIc = k => k === 'tips' ? svg(ICONS.tips) : ic(k);
 function badgeList(uid, mine) {
   const have = new Map(S.badgesOf(uid).map(b => [b.key, b])), list = S.BADGES.filter(b => have.has(b.k) || (mine && (!b.p || S.isPlaying(S.user(uid)))));
-  if (!list.length) return '';
-  return `<div class="sec-t">${t('badges')} · ${have.size}/${list.length}</div><section class="card badges">${list.map(b => `<div class="badge ${have.has(b.k) ? 'got' : ''}" title="${esc(t('bd_' + b.k + '_d'))}"><span class="medal">${badgeIc(b.ic)}</span><b>${t('bd_' + b.k)}</b><small>${t('bd_' + b.k + '_d')}</small></div>`).join('')}</section>`;
+  // Düello level and market value, once the person has played
+  const dp = S.duelOf(uid), duel = dp.xp > 0 ? `<button type="button" class="card du-prof" data-act="duel"><b>DÜELLO</b><span>${t('du_lvl', { n: duelLevel(dp.xp) })}</span><span>${t('du_mv')} <b>${money(marketValue(dp), locale())}</b></span></button>` : '';
+  if (!list.length) return duel;
+  return duel + `<div class="sec-t">${t('badges')} · ${have.size}/${list.length}</div><section class="card badges">${list.map(b => `<div class="badge ${have.has(b.k) ? 'got' : ''}" title="${esc(t('bd_' + b.k + '_d'))}"><span class="medal">${badgeIc(b.ic)}</span><b>${t('bd_' + b.k)}</b><small>${t('bd_' + b.k + '_d')}</small></div>`).join('')}</section>`;
 }
 // season awards: a race during the season, winners once the admin announces them
 function awardsView(u) {
@@ -632,6 +635,11 @@ const GFX_T = [
     items: u => [{ id: 'season', label: t('gfx_t_mystats') }],
     draw: (G, cv, id, o, u) => { const st = S.playerStats(u.id), mo = S.motmCounts().find(m => m.pid === u.id)?.n || 0;
       G.poster(cv, { seed: 'me' + u.id, kicker: u.id === S.me()?.id ? 'MEINE SAISON' : 'SAISONBILANZ', sub: `TTSC BUCHEN · SAISON ${seasonLbl()}`, title: u.name, stats: [[st.m, 'Spiele'], [st.g, 'Tore'], [st.a, 'Vorlagen'], [st.min + "'", 'Minuten'], [st.tRate + '%', 'Training'], [mo, 'Spieler d. Spiels']], line: `#${u.num || ''} · ${DE('pos_' + u.pos)}` }, o); } },
+  { k: 'duel', ic: 'ball',
+    items: u => S.duelOf(u.id).xp > 0 ? [{ id: 'mv', label: t('gfx_t_duel') }] : [],
+    draw: (G, cv, id, o, u) => { const p = S.duelOf(u.id), lv = duelLevel(p.xp), lg = DUEL_LEAGUES[Math.min(p.lg, DUEL_LEAGUES.length - 1)];
+      G.poster(cv, { seed: 'du' + u.id, kicker: u.id === S.me()?.id ? 'MEIN MARKTWERT' : 'MARKTWERT', sub: `DÜELLO · LEVEL ${lv}`, icon: IC.ball, title: u.name,
+        value: money(marketValue(p), 'de-DE'), valueLabel: 'Marktwert', stats: [[lv, 'Level'], [p.wins || 0, 'Siege'], [p.goals || 0, 'Tore']], line: `${p.champ ? 'Bundesliga-Meister · ' : ''}Karriere: ${lg}` }, o); } },
   { k: 'mytip', ic: 'tips',
     items: u => [...S.tipMatches().filter(e => u.id === S.me()?.id && S.myTip(e.id) && !e.result).map(e => ({ id: e.id, label: `${evTitle(e)} · ${fmtDate(e.date)}` })),
       ...(S.tipTable('season').some(r => r.uid === u.id) ? [{ id: 'season', label: t('gfx_t_tiprank') }] : [])],
