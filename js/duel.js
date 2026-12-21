@@ -1,6 +1,6 @@
 // Düello: 1-on-1 head-ball game. Now: against the computer. Next: two phones online, then club tournaments.
 // The engine (js/duel/engine.js) is sport-neutral; football lives in js/duel/football.js.
-import { t, getLang } from './i18n.js';
+import { t } from './i18n.js';
 import * as S from './store.js';
 import { STEP, newState, step, cpu } from './duel/engine.js';
 import { football, draw } from './duel/football.js';
@@ -33,7 +33,7 @@ let cur = null;
 export function open(u) {
   cur?.close();
   const el = document.createElement('div'); el.id = 'du'; el.className = 'du'; document.body.appendChild(el);
-  const st = { level: +(S.pref('duel-level') ?? 1), len: +(S.pref('duel-len') || 90), game: null, raf: 0 };
+  const st = { level: +(S.pref('duel-level') ?? 1), target: +(S.pref('duel-target') || 5), game: null, raf: 0 };
   const me = { name: first(u.name), img: null };
   const src = S.avatarSrc(u.id); if (src) { me.img = new Image(); me.img.src = src; }
   const close = () => { cancelAnimationFrame(st.raf); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); cur = null; };
@@ -50,7 +50,8 @@ export function open(u) {
       <h1>DÜELLO</h1><p class="du-sub">${t('du_intro')}</p>
       <div class="du-card"><h2>${t('du_cpu')}</h2>
         <div class="du-lbl">${t('du_level')}</div><div class="du-chips">${['du_easy', 'du_mid', 'du_hard'].map((k, i) => `<button class="du-chip ${st.level === i ? 'on' : ''}" data-d="lvl" data-v="${i}">${t(k)}</button>`).join('')}</div>
-        <div class="du-lbl">${t('du_len')}</div><div class="du-chips">${[60, 90, 120].map(n => `<button class="du-chip ${st.len === n ? 'on' : ''}" data-d="len" data-v="${n}">${t('du_min', { n: getLang() === 'en' ? n / 60 : String(n / 60).replace('.', ',') })}</button>`).join('')}</div>
+        <div class="du-lbl">${t('du_target')}</div><div class="du-chips">${[5, 10, 15, 20].map(n => `<button class="du-chip ${st.target === n ? 'on' : ''}" data-d="target" data-v="${n}">${n}</button>`).join('')}</div>
+        <p class="du-rec">${t('du_target_hint')}</p>
         ${r.w || r.d || r.l ? `<p class="du-rec">${t('du_record', { w: r.w || 0, d: r.d || 0, l: r.l || 0 })}</p>` : ''}
         <button class="du-go" data-d="play">${t('du_start')}</button></div>
       <div class="du-card off"><h2>${t('du_online')}</h2><span>${t('du_soon')}</span></div>
@@ -60,14 +61,14 @@ export function open(u) {
 
   function play() {
     S.logPlay('Düello');
-    const s = newState(football, { length: st.len }), ai = {};
+    const s = newState(football, { length: 180, target: st.target }), ai = {};
     const names = [me.name, t('du_cpu_name')];
     el.innerHTML = `<div class="du-stage"><canvas class="du-cv"></canvas><button class="du-x du-pause" data-d="menu" aria-label="×">×</button>
       <p class="du-turn">${t('du_turn')}</p>
-      <div class="du-zone shoot" data-z="shoot"><span class="du-shoot-hint">⚽<small>${t('du_kick')}</small></span></div>
-      <div class="du-zone joy" data-z="joy"><div class="du-joy"><div class="du-knob"></div></div></div></div></div>`;
+      <div class="du-zone joy" data-z="joy"><div class="du-joy"><div class="du-knob"></div></div></div>
+      <div class="du-zone shoot" data-z="shoot"><span class="du-shoot-hint">⚽<small>${t('du_kick')}</small></span></div></div></div>`;
     const cv = el.querySelector('canvas'), c = cv.getContext('2d'), touch = { l: false, r: false, j: false, k: false };
-    // right side: a floating joystick (slide left/right to run, up to jump); left side: tap anywhere to shoot
+    // left side: a floating joystick (slide left/right to run, up to jump); right side: tap anywhere to shoot
     const zj = el.querySelector('[data-z="joy"]'), joy = el.querySelector('.du-joy'), knob = el.querySelector('.du-knob'), zs = el.querySelector('[data-z="shoot"]');
     let jid = null, ox = 0, oy = 0;
     const home = () => { joy.style.left = ''; joy.style.top = ''; joy.classList.remove('on'); knob.style.transform = ''; touch.l = touch.r = touch.j = false; jid = null; };
@@ -85,7 +86,7 @@ export function open(u) {
     fit(); addEventListener('resize', fit);
     el.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
     st.game = s; sound('whistle');
-    const opts = { names, kits: [KITS.home, KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), goldenText: t('du_golden') };
+    const opts = { names, kits: [KITS.home, KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), targetText: t('du_to', { n: st.target }), goldenText: t('du_golden') };
     let last = performance.now(), acc = 0;
     const frame = now => {
       if (st.game !== s) { removeEventListener('resize', fit); return; }
@@ -118,7 +119,7 @@ export function open(u) {
       case 'x': close(); break;
       case 'menu': menu(); break;
       case 'lvl': st.level = +v; S.setPref('duel-level', v); menu(); break;
-      case 'len': st.len = +v; S.setPref('duel-len', v); menu(); break;
+      case 'target': st.target = +v; S.setPref('duel-target', v); menu(); break;
       case 'play': play(); break;
     }
   };

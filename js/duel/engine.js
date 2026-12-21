@@ -3,12 +3,12 @@
 // Pure functions on a plain state object, fixed time step: the same code runs on one phone or as the host of an online match.
 
 export const STEP = 1 / 120;
-const G = 1900, BALL_G = 1350, SPEED = 340, JUMP = 760, KICK_T = 0.22, BALL_MAX = 1500, FOOT_R = 13;
+const G = 1900, BALL_G = 1350, SPEED = 410, JUMP = 760, KICK_T = 0.22, BALL_MAX = 1500, FOOT_R = 13;
 
 export function newState(sport, opts = {}) {
   const f = sport.field;
   const pl = side => ({ side, x: 0, y: 0, vx: 0, vy: 0, r: f.headR, dir: side ? -1 : 1, onGround: true, kickT: 0, hit: false, jumpHeld: false });
-  const s = { sport: sport.id, f, t: 0, left: opts.length || 90, score: [0, 0], p: [pl(0), pl(1)], ball: { x: 0, y: 0, vx: 0, vy: 0, r: f.ballR, spin: 0 }, pause: 0, event: null, over: false, golden: false };
+  const s = { sport: sport.id, f, t: 0, left: opts.length || 180, target: opts.target || 0, finish: false, score: [0, 0], p: [pl(0), pl(1)], ball: { x: 0, y: 0, vx: 0, vy: 0, r: f.ballR, spin: 0 }, pause: 0, event: null, over: false, golden: false };
   kickoff(s, Math.random() < 0.5 ? 1 : -1);
   return s;
 }
@@ -44,8 +44,8 @@ export function step(s, inputs, sport) {
   const f = s.f, b = s.ball, dt = STEP;
   s.event = null;
   if (s.over) return;
-  if (s.pause > 0) { s.pause -= dt; if (s.pause <= 0) kickoff(s, s.lastGoal === 0 ? 1 : -1); return; }
-  s.left -= dt; s.t += dt;
+  if (s.pause > 0) { s.pause -= dt; if (!s.golden && !s.finish) s.left = Math.max(0, s.left - dt); if (s.pause <= 0) { if (s.finish) s.over = true; else kickoff(s, s.lastGoal === 0 ? 1 : -1); } return; }
+  if (!s.golden) s.left -= dt; s.t += dt;
   s.p.forEach((p, i) => {
     const inp = inputs[i] || {};
     const want = ((inp.r ? 1 : 0) - (inp.l ? 1 : 0)) * SPEED * (inp.sp || 1);
@@ -84,9 +84,11 @@ export function step(s, inputs, sport) {
   const scorer = sport.scored(s);
   if (scorer != null) {
     s.score[scorer]++; s.lastGoal = scorer; s.event = 'goal'; s.pause = 1.6;
-    if (s.golden) { s.over = true; return; }
+    if (s.golden || (s.target && s.score[scorer] >= s.target)) s.finish = true;
+    return;
   }
-  if (s.left <= 0 && s.pause <= 0) { s.left = 0; s.over = true; }
+  // time is up: the one ahead wins; level → golden goal (the next goal wins)
+  if (s.left <= 0 && !s.golden) { s.left = 0; if (s.score[0] === s.score[1]) s.golden = true; else s.over = true; }
 }
 
 // computer player for side 1 (or 0). level 0 easy, 1 medium, 2 hard. Returns an input; keeps its own memory in ai.

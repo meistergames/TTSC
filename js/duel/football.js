@@ -108,7 +108,7 @@ export function draw(c, s, o) {
   c.textAlign = 'right'; c.fillText(fit(c, o.names[0], 130).toUpperCase(), W / 2 - 64, 43);
   c.textAlign = 'left'; c.fillText(fit(c, o.names[1], 130).toUpperCase(), W / 2 + 64, 43);
   c.textAlign = 'center'; c.font = '800 36px "Barlow Condensed", sans-serif'; c.fillText(`${s.score[0]}  ${s.score[1]}`, W / 2, 39);
-  c.font = '600 14px "Barlow Condensed", sans-serif'; c.fillStyle = s.golden ? '#F2C14E' : 'rgba(255,255,255,.75)'; c.fillText(s.golden ? o.goldenText : `${m}:${sec}`, W / 2, 63);
+  c.font = '600 14px "Barlow Condensed", sans-serif'; c.fillStyle = s.golden ? '#F2C14E' : 'rgba(255,255,255,.75)'; c.fillText(s.golden ? o.goldenText : `${m}:${sec}${o.targetText ? '  ·  ' + o.targetText : ''}`, W / 2, 63);
   if (s.pause > 0 && s.lastGoal != null) {
     const k = Math.min(1, (1.6 - s.pause) * 4);
     c.save(); c.globalAlpha = Math.min(1, s.pause * 2); c.translate(W / 2, H * 0.42); c.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k);
