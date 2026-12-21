@@ -64,14 +64,22 @@ export function open(u) {
     const names = [me.name, t('du_cpu_name')];
     el.innerHTML = `<div class="du-stage"><canvas class="du-cv"></canvas><button class="du-x du-pause" data-d="menu" aria-label="×">×</button>
       <p class="du-turn">${t('du_turn')}</p>
-      <div class="du-pad l"><button data-k="l" aria-label="◀">◀</button><button data-k="r" aria-label="▶">▶</button></div>
-      <div class="du-pad r"><button data-k="j" aria-label="${t('du_jump')}">⤒</button><button data-k="k" class="kick" aria-label="${t('du_kick')}">⚽</button></div></div>`;
+      <div class="du-zone shoot" data-z="shoot"><span class="du-shoot-hint">⚽<small>${t('du_kick')}</small></span></div>
+      <div class="du-zone joy" data-z="joy"><div class="du-joy"><div class="du-knob"></div></div></div></div></div>`;
     const cv = el.querySelector('canvas'), c = cv.getContext('2d'), touch = { l: false, r: false, j: false, k: false };
-    el.querySelectorAll('[data-k]').forEach(b => {
-      const k = b.dataset.k, on = e => { e.preventDefault(); touch[k] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } }, off = () => { touch[k] = false; b.classList.remove('on'); };
-      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
-      b.addEventListener('contextmenu', e => e.preventDefault());
-    });
+    // right side: a floating joystick (slide left/right to run, up to jump); left side: tap anywhere to shoot
+    const zj = el.querySelector('[data-z="joy"]'), joy = el.querySelector('.du-joy'), knob = el.querySelector('.du-knob'), zs = el.querySelector('[data-z="shoot"]');
+    let jid = null, ox = 0, oy = 0;
+    const home = () => { joy.style.left = ''; joy.style.top = ''; joy.classList.remove('on'); knob.style.transform = ''; touch.l = touch.r = touch.j = false; jid = null; };
+    zj.addEventListener('pointerdown', e => { e.preventDefault(); jid = e.pointerId; try { zj.setPointerCapture(jid); } catch (x) { /* ignore */ }
+      const r = zj.getBoundingClientRect(); ox = e.clientX; oy = e.clientY; joy.style.left = (ox - r.left) + 'px'; joy.style.top = (oy - r.top) + 'px'; joy.classList.add('on'); });
+    zj.addEventListener('pointermove', e => { if (e.pointerId !== jid) return;
+      let dx = e.clientX - ox, dy = e.clientY - oy; const d = Math.hypot(dx, dy), R = 50; if (d > R) { dx *= R / d; dy *= R / d; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`; touch.l = dx < -14; touch.r = dx > 14; touch.j = dy < -28; });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => zj.addEventListener(ev, e => { if (e.pointerId === jid) home(); }));
+    zs.addEventListener('pointerdown', e => { e.preventDefault(); touch.k = true; zs.classList.add('on'); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => zs.addEventListener(ev, () => { touch.k = false; zs.classList.remove('on'); }));
+    el.querySelectorAll('.du-zone').forEach(z => z.addEventListener('contextmenu', e => e.preventDefault()));
     const fit = () => { const k = Math.min(innerWidth / 1000, innerHeight / 560), dpr = Math.min(2, devicePixelRatio || 1);
       cv.style.width = 1000 * k + 'px'; cv.style.height = 560 * k + 'px'; cv.width = Math.round(1000 * k * dpr); cv.height = Math.round(560 * k * dpr); c.setTransform(cv.width / 1000, 0, 0, cv.height / 560, 0, 0); };
     fit(); addEventListener('resize', fit);
