@@ -1233,7 +1233,8 @@ function viewGames(_, u) {
   const extra = S.extraGames().filter(g => admin || g.aud === 'all');
   const extTile = g => `<a class="tile-m game" href="${esc(g.url)}" target="_blank" rel="noopener" data-act="ext-game" data-g="${esc(g.name)}" style="--c:${g.c || '#E08A00'}">
       ${g.img ? `<img class="gi" src="${g.img}" alt="" width="64" height="64">` : `<span class="ti">${svg(IC[g.icon || 'flag'])}</span>`}<span class="tl">${esc(g.name)}${g.aud === 'admin' ? ` <i class="test-b">${t('test_badge')}</i>` : ''}</span><small>${esc(typeof g.desc === 'object' ? (g.desc[lang] ?? g.desc.en) : (g.desc || ''))}</small></a>`;
-  return `<div class="sec-t">${t('qz_title')}</div><section class="card qz-card"><p class="muted small">${t('qz_intro')}</p>
+  return `<button type="button" class="card du-tile" data-act="duel"><span class="du-t">DÜELLO</span><span class="du-d">${t('du_tile')}</span><span class="du-arrow">›</span></button>
+    <div class="sec-t">${t('qz_title')}</div><section class="card qz-card"><p class="muted small">${t('qz_intro')}</p>
       <div class="qz-btns"><button class="btn primary" data-act="qz-host">${t('qz_host')}</button><button class="btn" data-act="qz-join">${t('qz_join')}</button></div></section>
     <div class="sec-t">${t('iq_title')}</div><p class="muted small iq-hint">${t('iq_hint')}</p>
     <div class="grid games">${IQ.map(g => `<button type="button" class="tile-m game iq" data-act="play" data-g="${g.id}" style="--c:${g.c}"><span class="ti">${svg(g.icon)}</span><span class="tl">${g.name}</span><small>${t('g_' + g.id.replace('-', '_'))}</small></button>`).join('')}</div>
@@ -1719,6 +1720,7 @@ document.addEventListener('click', ev => {
   switch (a) {
     case 'login': S.login(b.dataset.id); location.hash = '#/'; break;
     case 'play': S.logPlay(b.dataset.g); openGame(b.dataset.g); break;
+    case 'duel': import('./duel.js').then(D => D.open(S.me())); break;
     case 'qz-host': S.logPlay('Quiz'); quizHost(S.me()); break;
     case 'qz-join': S.logPlay('Quiz'); quizJoin(S.me()); break;
     case 'ext-game': S.logPlay(b.dataset.g); break; // the link itself opens the game
