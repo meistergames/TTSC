@@ -935,7 +935,8 @@ function viewDeck(_, u) {
       <label class="btn primary"><input type="file" accept="image/*" multiple id="dkp" hidden>${ic('img')} ${t('album_upload')}</label></section>
     <div class="dk-prev" id="dk-prev"></div>
     <div class="dk-btns"><button class="btn primary" data-act="dk-play" data-i="0">${svg(ICONS.deck)} ${t('deck_play')}</button>
-      <button class="btn" data-act="dk-pdf">${ic('print')} PDF</button><button class="btn" data-act="dk-pptx">${ic('down')} PowerPoint</button></div>`;
+      <button class="btn" data-act="dk-pdf">${ic('print')} PDF</button><button class="btn" data-act="dk-pptx">${ic('down')} PowerPoint</button></div>
+    ${S.isAdmin(u) ? clubPostersCard() : ''}`;
 }
 function buildDeckNow() { dk.deck = DK.buildDeck({ from: dk.from, to: dk.to, title: dk.title, closing: dk.closing, off: dk.off }); return dk.deck; }
 async function deckPlay(start) {
