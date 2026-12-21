@@ -128,7 +128,7 @@ export function open(u) {
 
   // the look I wear: club colours unless I picked something from the locker
   const myKit = prof => { const sh = CR.gearOf(prof, 'shoe'), bd = CR.gearOf(prof, 'band');
-    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, band: bd.g || bd.c || null, shoeImg: sh.img, bandImg: bd.img, tint: CLUB.colors.accent }; };
+    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, band: bd.g || bd.c || null, shoeImg: sh.img, bandImg: bd.img, hat: !!bd.hat, tint: CLUB.colors.accent }; };
   const swatch = (kind, g) => kind === 'fx' ? `<span class="du-sw fx">${g.e}</span>` : `<img class="du-sw sw-${kind}" src="${g.tint ? sprite(g.img, CLUB.colors.accent).src || g.img : g.img}" alt="" loading="lazy">`;
   const bar = (n, max) => `<span class="du-bar">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 

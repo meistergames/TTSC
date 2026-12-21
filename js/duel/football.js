@@ -95,7 +95,8 @@ function player(c, p, look, kit, img) {
   // shoe
   c.save(); c.translate(ft.x, ft.y); c.scale(p.dir, 1); c.rotate(-ft.a * 0.8);
   const si = kit.shoeImg && sprite(kit.shoeImg, kit.tint);
-  if (ready(si)) { const w = 50, h = w * si.naturalHeight / si.naturalWidth; c.drawImage(si, -w / 2 + 5, -h / 2 - 2, w, h); c.restore(); }
+  // tall ones (boots, heels) are kept to the same height so they stay under the head
+  if (ready(si)) { const ar = si.naturalHeight / si.naturalWidth, w = Math.min(50, 36 / ar), h = w * ar; c.drawImage(si, -w / 2 + 5, 8 - h, w, h); c.restore(); }
   else { c.fillStyle = paint(c, kit.shoe, 38); c.beginPath(); c.ellipse(4, 0, 19, 10, 0, 0, 7); c.fill();
   if (kit.shine && Math.sin(Date.now() / 180) > 0.4) { c.fillStyle = '#fff'; c.beginPath(); c.arc(12, -4, 2.5, 0, 7); c.fill(); }
   c.fillStyle = '#fff'; c.fillRect(-6, -3, 16, 3); c.fillStyle = '#111'; c.fillRect(-12, 7, 32, 3);
@@ -119,7 +120,8 @@ function player(c, p, look, kit, img) {
     c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.dir * 10, 18, 7, 0.2, Math.PI - 0.2); c.stroke();
   }
   // headband picture across the forehead
-  if (ready(bi)) { const w = p.r * 1.95, h = w * bi.naturalHeight / bi.naturalWidth * 0.8; c.drawImage(bi, -w / 2, -p.r * 0.55 - h / 2, w, h); }
+  if (ready(bi)) { if (kit.hat) { const w = p.r * 2.1, h = w * bi.naturalHeight / bi.naturalWidth; c.drawImage(bi, -w / 2, -p.r * 0.35 - h, w, h); }
+    else { const w = p.r * 1.95, h = w * bi.naturalHeight / bi.naturalWidth * 0.8; c.drawImage(bi, -w / 2, -p.r * 0.55 - h / 2, w, h); } }
   c.restore();
 }
 // draws a whole frame. names: [left, right], kits: [{main, alt, shoe, skin, hair}], imgs: [Image|null]
