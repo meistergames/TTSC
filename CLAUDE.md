@@ -16,3 +16,4 @@
 - fussball.de: `tools/fussball_import.py` via `.github/workflows/fussball.yml` (daily). It decodes the obfuscation font by glyph names. Logs must show counts only, never player names.
 - Before pushing: `npm run test:smoke`, then look at the screenshots in `tests/shots/`.
 - Website ttscbuchen.de (WordPress, block theme FSE Soccer; front page = template `fse-soccer//home`, post id 293). `tools/wp_result.py` (run daily by `fussball.yml`) writes the latest result into the "AKTUELLE ERGEBNISSE" box (columns block with class `ttsc-last-result`); needs secrets WP_USER + WP_APP_PASSWORD. Helpers: `wp-upload.yml` (file to a media upload link), `site-check.yml` (counts words on a live page).
+- "What's new" slides: every new feature gets an entry at the top of `js/news.js` (date, icon, link, texts in tr/de/en/fr, `who` when it is not for everyone). Shown on home for 21 days or until tapped.

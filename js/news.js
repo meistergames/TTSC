@@ -1,0 +1,17 @@
+// "What's new" slides on the home screen. Every new feature gets one entry here (newest first).
+// who(u, S): who the news is for (null = everyone in the club). A slide shows for 21 days, until the person taps it.
+// Texts in all four languages; keep the title short (one line on a phone).
+export const NEWS = [
+  { id: 'duello', date: '2026-12-21', icon: '⚽', c: '#1F6FEB', link: '#/games',
+    title: { tr: 'Yeni oyun: DÜELLO', de: 'Neues Spiel: DÜELLO', en: 'New game: DÜELLO', fr: 'Nouveau jeu : DÜELLO' },
+    sub: { tr: 'Kafa kafaya 1’e 1 maç. Bilgisayarı yenebilir misin?', de: 'Kopf an Kopf, 1 gegen 1. Schlägst du den Computer?', en: 'Head to head, 1 on 1. Can you beat the computer?', fr: 'Tête contre tête, 1 contre 1. Battras-tu l’ordinateur ?' } },
+  { id: 'quiz', date: '2026-12-21', icon: '🧠', c: '#7E0718', link: '#/games',
+    title: { tr: 'Kulüp quizi', de: 'Vereinsquiz', en: 'Club quiz', fr: 'Quiz du club' },
+    sub: { tr: 'Biri TV’de açar, herkes telefondan katılır. Kampta ve partide oynayın!', de: 'Einer startet am Fernseher, alle spielen am Handy mit. Fürs Trainingslager und die Feier!', en: 'One starts it on the TV, everyone joins on their phone. Perfect for camps and parties!', fr: 'Un le lance sur la télé, tous jouent sur leur téléphone. Idéal en stage et en soirée !' } },
+  { id: 'album', date: '2026-12-21', icon: '📸', c: '#B8861B', link: '#/album',
+    title: { tr: 'Kulüp albümü', de: 'Vereinsalbum', en: 'Club album', fr: 'Album du club' },
+    sub: { tr: 'Kulübün kalıcı fotoğrafları artık uygulamada.', de: 'Die bleibenden Fotos des Vereins jetzt in der App.', en: 'The club’s photos, kept for good, now in the app.', fr: 'Les photos du club, gardées pour toujours, dans l’appli.' } },
+  { id: 'deck', date: '2026-12-21', icon: '🎬', c: '#C8102E', link: '#/deck', who: (u, S) => S.canClub(u),
+    title: { tr: 'Sunum hazırla', de: 'Präsentation erstellen', en: 'Make a presentation', fr: 'Créer une présentation' },
+    sub: { tr: 'Tarih aralığını seç, slaytlar kendiliğinden hazırlanır. PowerPoint olarak da indir.', de: 'Zeitraum wählen, die Folien entstehen von selbst. Auch als PowerPoint.', en: 'Pick a date range and the slides build themselves. PowerPoint too.', fr: 'Choisis une période, les diapos se font seules. Aussi en PowerPoint.' } },
+];

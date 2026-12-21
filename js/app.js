@@ -1,5 +1,6 @@
 import { CLUB } from './club.js';
 import * as DK from './deck.js';
+import { NEWS } from './news.js';
 import { t, T, setLang, getLang, locale, LANGS, TAGS, FB_TAGS, REASONS } from './i18n.js';
 import * as S from './store.js';
 
@@ -299,6 +300,11 @@ const daysTo = d => Math.round((new Date(d + 'T12:00:00') - new Date(S.TODAY() +
 const whenTxt = d => { const n = daysTo(d); return n === 0 ? t('sl_today') : n === 1 ? t('sl_tomorrow') : t('sl_in_days', { n }); };
 const oppBadge = name => `<span class="sl-opp">${esc(initials(name))}</span>`;
 const crestImg = '<img class="sl-crest" src="assets/logo.png" alt="" width="58" height="60">';
+const newsSeen = () => (S.pref('news-seen') || '').split(',').filter(Boolean);
+function newsFor(u) {
+  const seen = newsSeen(), cut = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10);
+  return NEWS.filter(n => n.date >= cut && !seen.includes(n.id) && (!n.who || n.who(u, S)));
+}
 function slide(k, href, inner, ext = false) {
   return `<a class="slide sl-${k}" href="${href}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${inner}</a>`;
 }
@@ -367,6 +373,9 @@ function homeSlides(u) {
       <span class="sl-sub">${sc.length ? '⚽ ' + esc(sc.join(' · ')) : evTitle(lm)}</span>
       ${m.length ? `<span class="sl-motm">${ic('star')} ${esc(m.map(x => x.name).join(' & '))}</span>` : ''}
       ${due ? `<span class="sl-cta">${t('sl_cta_rate')} ›</span>` : ''}`)); }
+  // what's new: up to 3 newest features for this person, 21 days, gone once tapped
+  newsFor(u).slice(0, 3).forEach(n => out.push(slide('news', n.link, `<span class="sl-kick"><i class="sl-new">${t('news_new')}</i></span><span class="sl-news-ic" style="--c:${n.c}">${n.icon}</span>
+    <b class="sl-title">${esc(n.title[getLang()] || n.title.en)}</b><span class="sl-sub">${esc(n.sub[getLang()] || n.sub.en)}</span><span class="sl-cta" data-news="${n.id}">${t('sl_cta_more')} ›</span>`).replace('<a ', `<a data-news="${n.id}" `)));
   // the admin's own slides
   S.homeSlides().forEach(x => out.push(slide('own' + (x.path || x.data ? ' has-img' : ''), x.link || '#/', `${x.path || x.data ? `<img class="sl-img" data-slide="${x.id}" alt="">` : ''}<div class="sl-shade"></div>
     <span class="sl-kick">TTSC BUCHEN</span><b class="sl-title">${esc(x.title)}</b>${x.sub ? `<span class="sl-sub">${esc(x.sub)}</span>` : ''}${x.link ? `<span class="sl-cta">${t('sl_cta_more')} ›</span>` : ''}`, /^https:/.test(x.link))));
@@ -418,6 +427,7 @@ function initCarousel() {
   document.querySelectorAll('[data-logo]').forEach(async el => { const src = await S.clubLogo(el.dataset.logo); if (src && el.isConnected) el.outerHTML = `<img class="sl-crest opp" src="${src}" alt="">`; });
   document.querySelectorAll('[data-split]').forEach(async el => { const sp = await S.tipSplit(el.dataset.split); if (!sp || sp.n < 3 || !el.isConnected) return; const w = Math.round(sp.w / sp.n * 100);
     el.innerHTML = `<b>${t('mc_pct', { w })} ${t('mc_win', { c: CLUB.short })}</b><i><u style="width:${w}%"></u></i><small>${t('mc_tips', { n: sp.n })}</small>`; el.classList.add('on'); });
+  document.querySelectorAll('a[data-news]').forEach(a => a.addEventListener('click', () => { const seen = newsSeen(); if (!seen.includes(a.dataset.news)) S.setPref('news-seen', [...seen, a.dataset.news].slice(-60).join(',')); }));
   document.querySelectorAll('img[data-slide]').forEach(async img => { const x = S.homeSlides().find(s => s.id === img.dataset.slide); const url = x && await S.slideUrl(x); if (url) img.src = url; });
 }
 // admin: own slides for the home screen (picture, title, line, link, until)
