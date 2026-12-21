@@ -909,6 +909,10 @@ function viewDeck(_, u) {
   setTimeout(async () => {
     const box = $('#dk-prev'); if (!box) return; const M = DK;
     box.innerHTML = dk.deck.slides.map((x, i) => `<button class="dk-thumb" data-act="dk-play" data-i="${i}"><div class="dk-scale">${M.slideHtml(x)}</div></button>`).join(''); M.fillPhotos(box);
+    const pf = $('#dkp'); if (pf) pf.onchange = async ev => { const files = [...ev.target.files].slice(0, 20); if (!files.length) return; toast(t('album_uploading', { n: files.length }));
+      const day = dk.to < S.TODAY() ? dk.to : S.TODAY(); let n = 0;
+      for (const file of files) { try { await S.addAlbum(await photoJpeg(file, 1600), '', day); n++; } catch (e) { toast(t('story_fail')); break; } }
+      if (n) toast(t('album_added', { n })); render(); };
     ['#dkt', '#dkc', '#dkf', '#dkto'].forEach(id => { const e = $(id); if (e) e.onchange = () => { dk.title = $('#dkt').value; dk.closing = $('#dkc').value; dk.from = $('#dkf').value; dk.to = $('#dkto').value; render(); }; });
   });
   return `<p class="small muted">${t('deck_hint')}</p>
@@ -917,6 +921,8 @@ function viewDeck(_, u) {
       <label class="fld"><span>${t('deck_closing')}</span><input id="dkc" maxlength="120" value="${esc(dk.closing)}"></label></section>
     <div class="sec-t">${t('deck_slides', { n: D.slides.length })}</div>
     <div class="chips dk-kinds">${DK.KINDS.filter(k => kinds.includes(k) || k === 'photos').map(k => `<button class="chip ${dk.off.has(k) ? '' : 'on'}" data-act="dk-kind" data-v="${k}">${t('dk_' + k)}${k === 'photos' ? ` (${D.data.photos.length})` : ''}</button>`).join('')}</div>
+    <section class="card dk-photo-add"><p class="small muted">${t('deck_photo_hint', { n: D.data.photos.length })}</p>
+      <label class="btn primary"><input type="file" accept="image/*" multiple id="dkp" hidden>${ic('img')} ${t('album_upload')}</label></section>
     <div class="dk-prev" id="dk-prev"></div>
     <div class="dk-btns"><button class="btn primary" data-act="dk-play" data-i="0">${svg(ICONS.deck)} ${t('deck_play')}</button>
       <button class="btn" data-act="dk-pdf">${ic('print')} PDF</button><button class="btn" data-act="dk-pptx">${ic('down')} PowerPoint</button></div>`;

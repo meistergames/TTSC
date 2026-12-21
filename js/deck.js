@@ -42,7 +42,7 @@ export function buildDeck(opts) {
   const add = (k, o) => { if (!off.has(k)) out.push({ k, ...o }); };
   add('cover', { title: opts.title, sub: `${de(D.from)} – ${de(D.to)}` });
   if (D.bilanz.games) add('bilanz', { title: 'Bilanz', b: D.bilanz });
-  if (D.matches.length) for (let i = 0; i < D.matches.length; i += 8) add('results', { title: 'Unsere Spiele', rows: D.matches.slice(i, i + 8).map(e => ({ date: de(e.date), line: e.home ? `${CLUB.short} ${e.result.us}:${e.result.them} ${e.opponent}` : `${e.opponent} ${e.result.them}:${e.result.us} ${CLUB.short}`, res: e.result.us > e.result.them ? 'w' : e.result.us === e.result.them ? 'd' : 'l' })) });
+  if (D.matches.length) for (let i = 0; i < D.matches.length; i += 6) add('results', { title: 'Unsere Spiele', rows: D.matches.slice(i, i + 6).map(e => ({ date: de(e.date), line: e.home ? `${CLUB.short} ${e.result.us}:${e.result.them} ${e.opponent}` : `${e.opponent} ${e.result.them}:${e.result.us} ${CLUB.short}`, res: e.result.us > e.result.them ? 'w' : e.result.us === e.result.them ? 'd' : 'l' })) });
   if (D.goals.length) add('goals', { title: 'Torjäger', unit: 'Tore', rows: D.goals });
   if (D.assists.length) add('assists', { title: 'Vorlagengeber', unit: 'Vorlagen', rows: D.assists });
   if (D.motm.length) add('motm', { title: 'Spieler des Spiels', unit: '×', rows: D.motm });
@@ -107,10 +107,10 @@ export async function toPptx(deck, title) {
         sl.addText(l.toUpperCase(), { x, y: y + 1.25, w: 3.95, h: 0.5, align: 'center', fontFace: FONT, fontSize: 14, bold: true, color: '9A9CA5' }); });
       if (b.place) sl.addText(`Tabellenplatz ${b.place} · ${b.league}`, { x: 0.5, y: 6.55, w: 12.3, h: 0.5, fontFace: FONT, fontSize: 16, color: 'CCCCCC' });
     } else if (s.k === 'results') {
-      s.rows.forEach((r, i) => { const x = 0.5 + (i % 2) * 6.2, y = 2.0 + Math.floor(i / 2) * 1.2, c = r.res === 'w' ? '2FB36A' : r.res === 'd' ? '9A9CA5' : RED;
-        sl.addShape(P.ShapeType.rect, { x, y, w: 6.0, h: 1.0, fill: { color: CARD } }); sl.addShape(P.ShapeType.rect, { x, y, w: 0.1, h: 1.0, fill: { color: c } });
+      s.rows.forEach((r, i) => { const x = 0.5 + (i % 2) * 6.2, y = 2.0 + Math.floor(i / 2) * 1.5, c = r.res === 'w' ? '2FB36A' : r.res === 'd' ? '9A9CA5' : RED;
+        sl.addShape(P.ShapeType.rect, { x, y, w: 6.0, h: 1.2, fill: { color: CARD } }); sl.addShape(P.ShapeType.rect, { x, y, w: 0.1, h: 1.2, fill: { color: c } });
         sl.addText(r.date, { x: x + 0.25, y: y + 0.05, w: 5.6, h: 0.35, fontFace: FONT, fontSize: 12, color: '9A9CA5' });
-        sl.addText(r.line, { x: x + 0.25, y: y + 0.4, w: 5.6, h: 0.5, fontFace: FONT, fontSize: 18, bold: true, color: 'FFFFFF' }); });
+        sl.addText(r.line, { x: x + 0.25, y: y + 0.38, w: 5.6, h: 0.58, fontFace: FONT, fontSize: 16, fit: 'shrink', bold: true, color: 'FFFFFF' }); });
     } else if (s.k === 'photos') {
       const n = s.photos.length, cells = n === 1 ? [[0.5, 2.0, 12.33, 5.1]] : n === 2 ? [[0.5, 2.0, 6.07, 5.1], [6.77, 2.0, 6.07, 5.1]] : [[0.5, 2.0, 6.07, 2.45], [6.77, 2.0, 6.07, 2.45], [0.5, 4.6, 6.07, 2.45], [6.77, 4.6, 6.07, 2.45]];
       for (let i = 0; i < n; i++) { const a = s.photos[i], url = await S.albumUrl(a).catch(() => null); if (!url) continue; const [x, y, w, h] = cells[i];
