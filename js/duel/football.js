@@ -89,7 +89,7 @@ const ready = im => im && im.complete && im.naturalWidth;
 // a colour or a gradient (list of colours) across a width
 const paint = (c, v, w) => { if (!Array.isArray(v)) return v; const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); v.forEach((col, i) => g.addColorStop(i / (v.length - 1), col)); return g; };
 // a player: shoe + big head (photo in a ring of the team colour, or a drawn face with a headband)
-function player(c, p, look, kit, img) {
+export function player(c, p, look, kit, img) {
   const ft = foot(p);
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(p.x, GROUND + 3, p.r * 0.9, 6, 0, 0, 7); c.fill();
   // shoe
@@ -106,8 +106,11 @@ function player(c, p, look, kit, img) {
   c.save(); c.translate(p.x, p.y);
   if (img && img.complete && img.naturalWidth) {
     c.save(); c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.clip();
-    const s = Math.max(p.r * 2 / img.naturalWidth, p.r * 2 / img.naturalHeight); c.drawImage(img, -img.naturalWidth * s / 2, -img.naturalHeight * s / 2, img.naturalWidth * s, img.naturalHeight * s); c.restore();
-    c.lineWidth = 6; c.strokeStyle = paint(c, kit.band || kit.main, p.r * 2); c.beginPath(); c.arc(0, 0, p.r - 2, 0, 7); c.stroke();
+    // the face as placed in "adjust my face": zoom z, offset x/y in head radii
+    const f = kit.face || {}, z = f.z || 1, s = Math.max(p.r * 2 / img.naturalWidth, p.r * 2 / img.naturalHeight) * z;
+    c.fillStyle = '#222'; c.fillRect(-p.r, -p.r, p.r * 2, p.r * 2);
+    c.drawImage(img, -img.naturalWidth * s / 2 + (f.x || 0) * p.r, -img.naturalHeight * s / 2 + (f.y || 0) * p.r, img.naturalWidth * s, img.naturalHeight * s); c.restore();
+    c.lineWidth = 3; c.strokeStyle = kit.main; c.beginPath(); c.arc(0, 0, p.r - 1.5, 0, 7); c.stroke();
   } else {
     c.fillStyle = kit.skin; c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.fill();
     c.fillStyle = kit.hair; c.beginPath(); c.arc(0, -4, p.r, Math.PI * 1.03, Math.PI * 1.97); c.fill();
@@ -121,7 +124,7 @@ function player(c, p, look, kit, img) {
   }
   // headband picture across the forehead
   if (ready(bi)) { if (kit.hat) { const w = p.r * 2.1, h = w * bi.naturalHeight / bi.naturalWidth; c.drawImage(bi, -w / 2, -p.r * 0.35 - h, w, h); }
-    else { const w = p.r * 1.95, h = w * bi.naturalHeight / bi.naturalWidth * 0.8; c.drawImage(bi, -w / 2, -p.r * 0.55 - h / 2, w, h); } }
+    else { const photo = ready(img), w = p.r * (photo ? 1.8 : 1.95), h = w * bi.naturalHeight / bi.naturalWidth * (photo ? 0.65 : 0.8); c.drawImage(bi, -w / 2, -p.r * (photo ? 0.86 : 0.55) - h / 2, w, h); } }
   c.restore();
 }
 // draws a whole frame. names: [left, right], kits: [{main, alt, shoe, skin, hair}], imgs: [Image|null]
@@ -132,7 +135,10 @@ export function draw(c, s, o) {
   chaosAir(c, s);
   ball(c, s.ball, o.ballStyle);
   goalFront(c);
-  // scoreboard
+  if (!o.noHud) hud(c, s, o);
+}
+// scoreboard and the GOAL banner, in a 1000-wide space (drawn over the camera view on an upright phone)
+export function hud(c, s, o) {
   const m = Math.floor(Math.ceil(s.left) / 60), sec = String(Math.ceil(s.left) % 60).padStart(2, '0');
   c.fillStyle = 'rgba(10,10,14,.82)'; roundRect(c, W / 2 - 230, 14, 460, 58, 12); c.fill();
   c.fillStyle = o.kits[0].main; c.fillRect(W / 2 - 230, 14, 8, 58); c.fillStyle = o.kits[1].main; c.fillRect(W / 2 + 222, 14, 8, 58);

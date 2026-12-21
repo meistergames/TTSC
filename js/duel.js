@@ -4,7 +4,7 @@ import { t, locale } from './i18n.js';
 import * as S from './store.js';
 import { CLUB } from './club.js';
 import { STEP, newState, step, cpu, throwChaos, canThrow, CHAOS } from './duel/engine.js';
-import { football, draw, sprite } from './duel/football.js';
+import { football, draw, hud, player, sprite } from './duel/football.js';
 import * as CR from './duel/career.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +85,7 @@ function confettiDraw(c, list, dt) {
 
 // big countdown number over the frozen pitch
 function countdown(c, big, small) {
-  c.save(); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, 1000, 560);
+  c.save(); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, 1000, 3000);
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 10;
   c.font = '800 160px "Barlow Condensed", sans-serif'; c.strokeText(big, 500, 250); c.fillText(big, 500, 250);
   if (small) { c.font = '600 28px "Barlow Condensed", sans-serif'; c.fillText(small, 500, 360); }
@@ -128,7 +128,7 @@ export function open(u) {
 
   // the look I wear: club colours unless I picked something from the locker
   const myKit = prof => { const sh = CR.gearOf(prof, 'shoe'), bd = CR.gearOf(prof, 'band');
-    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, band: bd.g || bd.c || null, shoeImg: sh.img, bandImg: bd.img, hat: !!bd.hat, tint: CLUB.colors.accent }; };
+    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, band: bd.g || bd.c || null, shoeImg: sh.img, bandImg: bd.img, hat: !!bd.hat, tint: CLUB.colors.accent, face: prof.gear.face || null }; };
   const swatch = (kind, g) => kind === 'fx' ? `<span class="du-sw fx">${g.e}</span>` : `<img class="du-sw sw-${kind}" src="${g.tint ? sprite(g.img, CLUB.colors.accent).src || g.img : g.img}" alt="" loading="lazy">`;
   const bar = (n, max) => `<span class="du-bar">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 
@@ -155,6 +155,8 @@ export function open(u) {
         ${r.w || r.d || r.l ? `<p class="du-rec">${t('du_record', { w: r.w || 0, d: r.d || 0, l: r.l || 0 })}</p>` : ''}
         <button class="du-go" data-d="play">${t('du_start')}</button></div>
       <div class="du-card"><h2>👟 ${t('du_locker')}</h2><p class="du-rec">${t('du_locker_hint')}</p>
+        ${me.img ? `<div class="du-lbl">${t('du_head')}</div><div class="du-chips">${['photo', 'toon'].map(h => `<button class="du-chip ${(prof.gear.head || 'photo') === h ? 'on' : ''}" data-d="head" data-v="${h}">${h === 'photo' ? '📷 ' + t('du_head_photo') : '🙂 ' + t('du_head_toon')}</button>`).join('')}</div>
+          ${(prof.gear.head || 'photo') === 'photo' ? `<button class="du-ghost" data-d="face">✋ ${t('du_face')}</button>` : ''}` : ''}
         ${Object.entries(CR.GEAR).map(([kind, list]) => `<div class="du-lbl">${t('du_g_' + kind)}</div><div class="du-gear">${list.map(g => {
           const open = g.lv <= lv, on = CR.gearOf(prof, kind).id === g.id;
           return `<button class="du-g ${on ? 'on' : ''} ${open ? '' : 'lock'}" ${open ? `data-d="gear" data-k="${kind}" data-v="${g.id}"` : 'disabled'}>${swatch(kind, g)}${open ? '' : `<small>🔒 ${g.lv}</small>`}</button>`; }).join('')}</div>`).join('')}</div>
@@ -210,8 +212,16 @@ export function open(u) {
     });
     // virtual crowd in chaos mode: 6–8 throws a match, plus some confetti and horns now and then
     const crowdPlan = { n: chaos ? 6 + Math.floor(Math.random() * 3) : 0, done: 0, next: 9 + Math.random() * 8, fanNext: 15 + Math.random() * 15 };
-    const fit = () => { const k = Math.min(innerWidth / 1000, innerHeight / 560), dpr = Math.min(2, devicePixelRatio || 1);
-      cv.style.width = 1000 * k + 'px'; cv.style.height = 560 * k + 'px'; cv.width = Math.round(1000 * k * dpr); cv.height = Math.round(560 * k * dpr); c.setTransform(cv.width / 1000, 0, 0, cv.height / 560, 0, 0); };
+    // sideways: the whole pitch. Upright phone: a camera that follows the ball and fills the screen width
+    const off = document.createElement('canvas'), oc = off.getContext('2d');
+    let view = { cam: false }, camX = 500;
+    const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1);
+      if (innerHeight <= innerWidth * 1.1) { const k = Math.min(innerWidth / 1000, innerHeight / 560);
+        cv.style.width = 1000 * k + 'px'; cv.style.height = 560 * k + 'px'; cv.width = Math.round(1000 * k * dpr); cv.height = Math.round(560 * k * dpr); view = { cam: false }; return; }
+      const cssW = innerWidth, cssH = Math.max(280, Math.min(innerHeight - 250, innerWidth * 0.95));
+      cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px'; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+      const sc = Math.max(cv.width / 600, cv.height / 440); off.width = Math.ceil(1000 * sc); off.height = Math.ceil(560 * sc);
+      view = { cam: true, sc, vw: cv.width / sc, vh: cv.height / sc }; };
     fit(); addEventListener('resize', fit);
     el.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
     st.game = s;
@@ -222,7 +232,21 @@ export function open(u) {
     // my goal celebration from the locker
     const goalFx = () => { if (fxSt === 'confetti') confettiBurst(conf); else bursts.push({ kind: fxSt, t: 0 }); };
     const bursts = [];
-    const opts = { ballStyle: ballSt, names, kits: [myKit(prof), career ? opp.kit : KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), boardText: `${CLUB.name} · DÜELLO`.toUpperCase(), targetText: t('du_to', { n: target }), goldenText: t('du_golden') };
+    const paint = (dt, top) => {
+      const wc = view.cam ? oc : c;
+      if (view.cam) oc.setTransform(view.sc, 0, 0, view.sc, 0, 0); else c.setTransform(cv.width / 1000, 0, 0, cv.height / 560, 0, 0);
+      draw(wc, s, worldOpts); confettiDraw(wc, conf, dt); burstDraw(wc, bursts, dt);
+      if (view.cam) {
+        camX += (s.ball.x * 0.65 + (s.p[0].x + s.p[1].x) * 0.175 - camX) * Math.min(1, dt * 4);
+        const x0 = Math.max(0, Math.min(1000 - view.vw, camX - view.vw / 2)), y0 = 560 - view.vh;
+        c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(off, Math.round(x0 * view.sc), Math.round(y0 * view.sc), cv.width, cv.height, 0, 0, cv.width, cv.height);
+        // ball above the picture: a little arrow at the top edge
+        if (s.ball.y < y0 + 10) { const ax = (s.ball.x - x0) * view.sc, k = view.sc; c.fillStyle = '#F2C14E'; c.beginPath(); c.moveTo(ax, 6 * k); c.lineTo(ax - 9 * k, 20 * k); c.lineTo(ax + 9 * k, 20 * k); c.fill(); }
+        c.setTransform(cv.width / 1000, 0, 0, cv.width / 1000, 0, 0);
+      }
+      hud(c, s, opts); if (top) top();
+    };
+    const opts = { ballStyle: ballSt, names, kits: [myKit(prof), career ? opp.kit : KITS.cpu], imgs: [prof.gear.head === 'toon' ? null : me.img, null], goalText: t('du_goal'), boardText: `${CLUB.name} · DÜELLO`.toUpperCase(), targetText: t('du_to', { n: target }), goldenText: t('du_golden') }, worldOpts = { ...opts, noHud: true };
     let last = performance.now(), acc = 0;
     const frame = now => {
       if (st.game !== s) { removeEventListener('resize', fit); return; }
@@ -231,7 +255,7 @@ export function open(u) {
         cd -= dt;
         const n = Math.ceil(cd - 1);
         if (n !== lastN) { lastN = n; sound(n > 0 ? 'beep' : 'whistle'); }
-        draw(c, s, opts); confettiDraw(c, conf, dt); countdown(c, n > 0 ? String(n) : t('du_go'), upright() ? t('du_turn') : '');
+        paint(dt, () => countdown(c, n > 0 ? String(n) : t('du_go'), upright() ? t('du_turn') : ''));
         st.raf = requestAnimationFrame(frame); return;
       }
       acc += dt;
@@ -244,13 +268,33 @@ export function open(u) {
         if (chaos && s.t >= crowdPlan.fanNext) { fan(Math.random() < 0.6 ? 'confetti' : 'horn'); crowdPlan.fanNext = s.t + 18 + Math.random() * 20; }
         if (s.over) break;
       }
-      draw(c, s, opts); confettiDraw(c, conf, dt); burstDraw(c, bursts, dt);
-      if (fx.boo > 0) { fx.boo -= dt; c.save(); c.globalAlpha = Math.min(1, fx.boo * 2); c.translate(500 + Math.sin(now / 25) * 8, 230 + Math.cos(now / 31) * 5); c.rotate(Math.sin(now / 60) * 0.05);
-        c.font = '800 96px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 10; c.strokeStyle = '#000'; c.strokeText(t('du_boo_text'), 0, 0); c.fillStyle = '#ff5a5a'; c.fillText(t('du_boo_text'), 0, 0); c.restore(); }
+      paint(dt, () => { if (fx.boo > 0) { fx.boo -= dt; c.save(); c.globalAlpha = Math.min(1, fx.boo * 2); c.translate(500 + Math.sin(now / 25) * 8, 230 + Math.cos(now / 31) * 5); c.rotate(Math.sin(now / 60) * 0.05);
+        c.font = '800 96px "Barlow Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 10; c.strokeStyle = '#000'; c.strokeText(t('du_boo_text'), 0, 0); c.fillStyle = '#ff5a5a'; c.fillText(t('du_boo_text'), 0, 0); c.restore(); } });
       if (s.over) { sound('end'); setTimeout(() => result(s), 700); return; }
       st.raf = requestAnimationFrame(frame);
     };
     st.raf = requestAnimationFrame(frame);
+  }
+
+  // "adjust my face": drag the photo and zoom so the face fills the circle; the chosen headband/hat shows on top
+  function faceEditor() {
+    const prof = S.duelOf(u.id), f = { z: 1, x: 0, y: 0, ...(prof.gear.face || {}) }, kit = myKit(prof);
+    el.innerHTML = `<div class="du-menu du-faceed"><h1>${t('du_face')}</h1><p class="du-rec">${t('du_face_hint')}</p>
+      <canvas class="du-facecv" width="560" height="560"></canvas>
+      <label class="du-lbl">${t('du_zoom')}<input type="range" min="1" max="4" step="0.02" value="${f.z}" class="du-zoom"></label>
+      <button class="du-go" data-d="face-save">${t('du_save')}</button><button class="du-ghost" data-d="face-reset">${t('du_reset')}</button><button class="du-ghost" data-d="menu">${t('du_menu')}</button></div>`;
+    const cv = el.querySelector('.du-facecv'), c = cv.getContext('2d'), R = 170, zoom = el.querySelector('.du-zoom');
+    const paintFace = () => { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 560, 560); c.fillStyle = '#1d6b2e'; c.fillRect(0, 0, 560, 560);
+      player(c, { x: 280, y: 300, r: R, dir: 1, kickT: 0 }, { x: 600, y: 300 }, { ...kit, face: f }, me.img); };
+    const redraw = () => requestAnimationFrame(paintFace);
+    let drag = null;
+    cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, fx: f.x, fy: f.y, k: 560 / cv.getBoundingClientRect().width }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (!drag) return; f.x = drag.fx + (e.clientX - drag.x) * drag.k / R; f.y = drag.fy + (e.clientY - drag.y) * drag.k / R; redraw(); });
+    cv.addEventListener('pointerup', () => { drag = null; });
+    zoom.addEventListener('input', () => { f.z = +zoom.value; redraw(); });
+    st.face = f;
+    if (me.img && !me.img.complete) me.img.onload = redraw;
+    redraw();
   }
 
   function result(s) {
@@ -289,6 +333,10 @@ export function open(u) {
       case 'play': play(); break;
       case 'career': play(true); break;
       case 'pt': { const p = S.duelOf(u.id); if (p.free > 0 && p.pts[v] < CR.MAX_PTS) { p.pts[v]++; p.free--; S.saveDuel(p); } menu(); break; }
+      case 'head': { const p = S.duelOf(u.id); p.gear.head = v; S.saveDuel(p); menu(); break; }
+      case 'face': faceEditor(); break;
+      case 'face-save': { const p = S.duelOf(u.id), f = st.face; p.gear.face = { z: +f.z.toFixed(2), x: +f.x.toFixed(3), y: +f.y.toFixed(3) }; S.saveDuel(p); menu(); break; }
+      case 'face-reset': { st.face.z = 1; st.face.x = 0; st.face.y = 0; const p = S.duelOf(u.id); delete p.gear.face; S.saveDuel(p); faceEditor(); break; }
       case 'gear': { const p = S.duelOf(u.id); p.gear[b.dataset.k] = v; S.saveDuel(p); menu(); break; }
     }
   };
