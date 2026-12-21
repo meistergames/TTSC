@@ -129,9 +129,11 @@ export function open(u) {
   const me = { name: first(u.name), img: null };
   const src = S.avatarSrc(u.id); if (src) { me.img = new Image(); me.img.src = src; }
   const ownImg = () => { const o = S.duelHeadSrc(u.id); if (!o) return null; if (me.own?.src !== o) { me.own = new Image(); me.own.src = o; } return me.own; };
-  const headOf = prof => { const h = prof.gear.head || (me.img ? 'photo' : 'toon'); return h === 'photo' && !me.img ? 'toon' : h === 'own' && !S.duelHeadSrc(u.id) ? 'toon' : h; };
-  const headImg = prof => { const h = headOf(prof); return h === 'photo' ? me.img : h === 'own' ? ownImg() : null; };
-  const faceKey = prof => headOf(prof) === 'own' ? 'faceOwn' : 'face';
+  // head: 'photo' (a picture added for Düello, else the profile photo) or 'toon' (a drawn character)
+  const anyPic = () => !!(S.duelHeadSrc(u.id) || me.img);
+  const headOf = prof => { const h = prof.gear.head === 'toon' ? 'toon' : prof.gear.head ? 'photo' : anyPic() ? 'photo' : 'toon'; return h; };
+  const headImg = prof => headOf(prof) === 'photo' ? ownImg() || me.img : null;
+  const faceKey = () => S.duelHeadSrc(u.id) ? 'faceOwn' : 'face';
   const close = () => { cancelAnimationFrame(st.raf); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); cur = null; };
   cur = { close };
   const keys = {};
@@ -141,7 +143,7 @@ export function open(u) {
 
   // the look I wear: club colours unless I picked something from the locker
   const myKit = prof => { const sh = CR.gearOf(prof, 'shoe'), bd = CR.gearOf(prof, 'band');
-    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, band: bd.g || bd.c || null, shoeImg: sh.img, bandImg: bd.img, hat: !!bd.hat, tint: CLUB.colors.accent, face: prof.gear[faceKey(prof)] || null, char: headOf(prof) === 'toon' ? CR.charOf(prof.gear.char || 1) : null }; };
+    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, band: bd.g || bd.c || null, shoeImg: sh.img, bandImg: bd.img, hat: !!bd.hat, tint: CLUB.colors.accent, face: prof.gear[faceKey()] || null, char: headOf(prof) === 'toon' ? CR.charOf(prof.gear.char || 1) : null }; };
   const swatch = (kind, g) => kind === 'fx' ? `<span class="du-sw fx">${g.e}</span>` : `<img class="du-sw sw-${kind}" src="${g.tint ? sprite(g.img, CLUB.colors.accent).src || g.img : g.img}" alt="" loading="lazy">`;
   const bar = (n, max) => `<span class="du-bar">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 
@@ -168,9 +170,9 @@ export function open(u) {
         ${r.w || r.d || r.l ? `<p class="du-rec">${t('du_record', { w: r.w || 0, d: r.d || 0, l: r.l || 0 })}</p>` : ''}
         <button class="du-go" data-d="play">${t('du_start')}</button></div>
       <div class="du-card"><h2>👟 ${t('du_locker')}</h2><p class="du-rec">${t('du_locker_hint')}</p>
-        <div class="du-lbl">${t('du_head')}</div><div class="du-chips">${[me.img && 'photo', 'own', 'toon'].filter(Boolean).map(h => `<button class="du-chip ${headOf(prof) === h ? 'on' : ''}" data-d="head" data-v="${h}">${{ photo: '📷 ' + t('du_head_photo'), own: '🖼️ ' + t('du_head_own'), toon: '🙂 ' + t('du_head_toon') }[h]}</button>`).join('')}</div>
-        ${headOf(prof) === 'toon' ? `<div class="du-gear">${Array.from({ length: CR.CHARS }, (_, i) => i + 1).map(n => `<button class="du-g ch ${(prof.gear.char || 1) === n ? 'on' : ''}" data-d="char" data-v="${n}"><img class="du-sw sw-ch" src="${CR.charOf(n).n}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
-        ${headOf(prof) !== 'toon' ? `<div class="du-row2"><button class="du-ghost" data-d="face">✋ ${t('du_face')}</button>${headOf(prof) === 'own' ? `<label class="du-ghost du-up">⬆️ ${t('du_own_pick')}<input type="file" accept="image/*" hidden class="du-ownf"></label>` : ''}</div>` : ''}
+        <div class="du-lbl">${t('du_head')}</div><div class="du-chips">${['photo', 'toon'].map(h => `<button class="du-chip ${headOf(prof) === h ? 'on' : ''}" data-d="head" data-v="${h}">${h === 'photo' ? '📷 ' + t('du_head_photo') : '🙂 ' + t('du_head_toon')}</button>`).join('')}</div>
+        ${headOf(prof) === 'toon' ? `<div class="du-gear">${Array.from({ length: CR.CHARS }, (_, i) => i + 1).map(n => `<button class="du-g ch ${(prof.gear.char || 1) === n ? 'on' : ''}" data-d="char" data-v="${n}"><img class="du-sw sw-ch" src="${CR.charOf(n).n}" alt="" loading="lazy"></button>`).join('')}</div>`
+          : `<div class="du-row2">${anyPic() ? `<button class="du-ghost" data-d="face">✋ ${t('du_face')}</button>` : ''}<label class="du-ghost du-up">⬆️ ${t('du_own_pick')}<input type="file" accept="image/*" hidden class="du-ownf"></label></div>`}
         ${Object.entries(CR.GEAR).map(([kind, list]) => `<div class="du-lbl">${t('du_g_' + kind)}</div><div class="du-gear">${list.map(g => {
           const open = g.lv <= lv, on = CR.gearOf(prof, kind).id === g.id;
           return `<button class="du-g ${on ? 'on' : ''} ${open ? '' : 'lock'}" ${open ? `data-d="gear" data-k="${kind}" data-v="${g.id}"` : 'disabled'}>${swatch(kind, g)}${open ? '' : `<small>🔒 ${g.lv}</small>`}</button>`; }).join('')}</div>`).join('')}</div>
@@ -299,7 +301,7 @@ export function open(u) {
 
   // "adjust my face": drag the photo and zoom so the face fills the circle; the chosen headband/hat shows on top
   function faceEditor() {
-    const prof = S.duelOf(u.id), f = { z: 1, x: 0, y: 0, ...(prof.gear[faceKey(prof)] || {}) }, kit = myKit(prof), himg = headImg(prof);
+    const prof = S.duelOf(u.id), f = { z: 1, x: 0, y: 0, ...(prof.gear[faceKey()] || {}) }, kit = myKit(prof), himg = headImg(prof);
     el.innerHTML = `<div class="du-menu du-faceed"><h1>${t('du_face')}</h1><p class="du-rec">${t('du_face_hint')}</p>
       <canvas class="du-facecv" width="560" height="560"></canvas>
       <label class="du-lbl">${t('du_zoom')}<input type="range" min="1" max="4" step="0.02" value="${f.z}" class="du-zoom"></label>
@@ -346,7 +348,7 @@ export function open(u) {
   el.addEventListener('change', async e => {
     if (!e.target.classList.contains('du-ownf') || !e.target.files[0]) return;
     const blob = await shrink(e.target.files[0]); await S.setDuelHead(blob);
-    const p = S.duelOf(u.id); p.gear.head = 'own'; delete p.gear.faceOwn; S.saveDuel(p); faceEditor();
+    const p = S.duelOf(u.id); p.gear.head = 'photo'; delete p.gear.faceOwn; S.saveDuel(p); faceEditor();
   });
   el.onclick = e => {
     const b = e.target.closest('[data-d]'); if (!b) return; const v = b.dataset.v;
@@ -359,11 +361,11 @@ export function open(u) {
       case 'play': play(); break;
       case 'career': play(true); break;
       case 'pt': { const p = S.duelOf(u.id); if (p.free > 0 && p.pts[v] < CR.MAX_PTS) { p.pts[v]++; p.free--; S.saveDuel(p); } menu(); break; }
-      case 'head': { const p = S.duelOf(u.id); p.gear.head = v; S.saveDuel(p); if (v === 'own' && !S.duelHeadSrc(u.id)) { menu(); el.querySelector('.du-ownf')?.click(); } else menu(); break; }
+      case 'head': { const p = S.duelOf(u.id); p.gear.head = v; S.saveDuel(p); menu(); break; }
       case 'char': { const p = S.duelOf(u.id); p.gear.char = +v; S.saveDuel(p); menu(); break; }
       case 'face': faceEditor(); break;
-      case 'face-save': { const p = S.duelOf(u.id), f = st.face; p.gear[faceKey(p)] = { z: +f.z.toFixed(2), x: +f.x.toFixed(3), y: +f.y.toFixed(3) }; S.saveDuel(p); menu(); break; }
-      case 'face-reset': { st.face.z = 1; st.face.x = 0; st.face.y = 0; const p = S.duelOf(u.id); delete p.gear[faceKey(p)]; S.saveDuel(p); faceEditor(); break; }
+      case 'face-save': { const p = S.duelOf(u.id), f = st.face; p.gear[faceKey()] = { z: +f.z.toFixed(2), x: +f.x.toFixed(3), y: +f.y.toFixed(3) }; S.saveDuel(p); menu(); break; }
+      case 'face-reset': { st.face.z = 1; st.face.x = 0; st.face.y = 0; const p = S.duelOf(u.id); delete p.gear[faceKey()]; S.saveDuel(p); faceEditor(); break; }
       case 'gear': { const p = S.duelOf(u.id); p.gear[b.dataset.k] = v; S.saveDuel(p); menu(); break; }
     }
   };
