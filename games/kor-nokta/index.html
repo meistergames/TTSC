@@ -235,7 +235,7 @@ $('call').addEventListener('pointerdown',e=>{e.preventDefault();callBall()});
 window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();callBall()}});
 $('go').addEventListener('click',startGame);
 $('lang').addEventListener('change',e=>{lang=e.target.value;store.set('ttsc_lang',lang);applyLang()});
-$('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_kornokta_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent='Kör Nokta';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;$('call').disabled=true;round=0;score=0;hud()}});
+$('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_kornokta_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent=document.title=({"tr": "Kör Nokta", "de": "Toter Winkel", "en": "Blind Spot", "fr": "Angle mort"})[lang]||'Kör Nokta';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;$('call').disabled=true;round=0;score=0;hud()}});
 applyLang();fit();setup();hud();requestAnimationFrame(loop);
 </script>
 

@@ -26,10 +26,10 @@ const GAMES = [
 // Football-intelligence games: they live in games/… inside this app, open in an overlay and report
 // each finished game with a window message (stored by S.addGameResult, seen by the player and coaches).
 const IQ = [
-  { id: 'omuz', path: 'games/omuz/index.html', name: 'Omuz', sk: 'sk_scan', c: '#C98A0B', icon: 'M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 21c.5-4.5 3.2-7 7-7s6.5 2.5 7 7M4 9.5C2.8 8 2.8 6 4 4.5M20 9.5c1.2-1.5 1.2-3.5 0-5' },
-  { id: 'sonkare', path: 'games/son-kare/index.html', name: 'Son Kare', sk: 'sk_antic', c: '#23408E', icon: 'M4 5h16v14H4zM9 5v14M15 5v14M4 12h16M7 8.5h.01M18 15.5h.01' },
-  { id: 'kornokta', path: 'games/kor-nokta/index.html', name: 'Kör Nokta', sk: 'sk_offball', c: '#0E6E86', icon: 'M12 4L4 18h16zM12 10v4M12 16.5h.01' },
-  { id: 'taktik-karar', path: 'games/taktik/index.html', name: 'Taktik', sk: 'sk_decide', c: '#0F6B54', icon: 'M4 4h16v16H4zM4 12h16M12 4v16M8 8l2 2M16 14l-2 2' },
+  { id: 'omuz', path: 'games/omuz/index.html', get name() { return t('gn_omuz'); }, sk: 'sk_scan', c: '#C98A0B', icon: 'M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5 21c.5-4.5 3.2-7 7-7s6.5 2.5 7 7M4 9.5C2.8 8 2.8 6 4 4.5M20 9.5c1.2-1.5 1.2-3.5 0-5' },
+  { id: 'sonkare', path: 'games/son-kare/index.html', get name() { return t('gn_sonkare'); }, sk: 'sk_antic', c: '#23408E', icon: 'M4 5h16v14H4zM9 5v14M15 5v14M4 12h16M7 8.5h.01M18 15.5h.01' },
+  { id: 'kornokta', path: 'games/kor-nokta/index.html', get name() { return t('gn_kornokta'); }, sk: 'sk_offball', c: '#0E6E86', icon: 'M12 4L4 18h16zM12 10v4M12 16.5h.01' },
+  { id: 'taktik-karar', path: 'games/taktik/index.html', get name() { return t('gn_taktik'); }, sk: 'sk_decide', c: '#0F6B54', icon: 'M4 4h16v16H4zM4 12h16M12 4v16M8 8l2 2M16 14l-2 2' },
 ];
 // Public club links (website, Instagram, fan shop).
 const CLUB_LINKS = [

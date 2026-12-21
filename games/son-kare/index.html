@@ -224,7 +224,7 @@ cv.addEventListener('pointerdown',e=>{if(phase!=='freeze')return;const r=cv.getB
 window.addEventListener('keydown',e=>{if(phase!=='freeze')return;const i=['1','2','3'].indexOf(e.key);if(i>=0)pick(i)});
 $('go').addEventListener('click',startGame);
 $('lang').addEventListener('change',e=>{lang=e.target.value;store.set('ttsc_lang',lang);applyLang()});
-$('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_sonkare_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent='Son Kare';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;round=0;score=0;hud();$('status').textContent=''}});
+$('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_sonkare_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent=document.title=({"tr": "Son Kare", "de": "Letztes Bild", "en": "Last Frame", "fr": "Dernière image"})[lang]||'Son Kare';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;round=0;score=0;hud();$('status').textContent=''}});
 applyLang();fit();sc=gen();t=D*.4;hud();requestAnimationFrame(loop);
 </script>
 

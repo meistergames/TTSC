@@ -278,7 +278,7 @@ $('bR').addEventListener('pointerdown',e=>{e.preventDefault();doScan(1)});
 window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')doScan(-1);if(e.key==='ArrowRight'||e.key==='d')doScan(1)});
 $('go').addEventListener('click',startGame);
 $('lang').addEventListener('change',e=>{lang=e.target.value;store.set('ttsc_lang',lang);applyLang()});
-$('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_omuz_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent='Omuz';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;round=0;score=0;hud()}});
+$('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_omuz_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent=document.title=({"tr": "Omuz", "de": "Schulterblick", "en": "Shoulder Check", "fr": "Coup d’œil"})[lang]||'Omuz';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;round=0;score=0;hud()}});
 
 applyLang();fit();setupRound();hud();requestAnimationFrame(loop);
 </script>
