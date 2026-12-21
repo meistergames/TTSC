@@ -6,7 +6,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 // onUp(true|false) tells when the connection is (re)joined or lost; after a reconnect the game should resend its state.
 export function room(name, onMsg, { demo = false, token = null, onUp = () => {} } = {}) {
   if (demo || !SUPABASE_URL) {
-    const bc = 'BroadcastChannel' in self ? new BroadcastChannel('ttsc-rt-' + name) : null;
+    const bc = 'BroadcastChannel' in self ? new BroadcastChannel('club-rt-' + name) : null;
     if (bc) bc.onmessage = e => onMsg(e.data.ev, e.data.p);
     setTimeout(() => onUp(true), 0);
     return { send: (ev, p) => bc?.postMessage({ ev, p }), close: () => bc?.close() };

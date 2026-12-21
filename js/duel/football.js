@@ -14,9 +14,10 @@ export const football = {
   },
 };
 
-let bg = null;
-function background() {
-  if (bg) return bg;
+let bg = null, bgText = '';
+function background(text) {
+  if (bg && bgText === text) return bg;
+  bgText = text; const accent = football.accent || '#C8102E';
   bg = document.createElement('canvas'); bg.width = W; bg.height = H;
   const c = bg.getContext('2d');
   let g = c.createLinearGradient(0, 0, 0, GROUND); g.addColorStop(0, '#07070a'); g.addColorStop(0.55, '#1a0d12'); g.addColorStop(1, '#2a1016'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -25,13 +26,13 @@ function background() {
   c.fillStyle = '#121216'; c.beginPath(); c.moveTo(0, 150); c.lineTo(W, 150); c.lineTo(W, 330); c.lineTo(0, 330); c.fill();
   for (let row = 0; row < 9; row++) for (let x = 6; x < W; x += 13) {
     const y = 162 + row * 18 + (rnd() * 4 - 2); const k = rnd();
-    c.fillStyle = k < 0.22 ? '#C8102E' : k < 0.3 ? '#F2C14E' : k < 0.55 ? '#3a3a44' : '#26262e';
+    c.fillStyle = k < 0.22 ? accent : k < 0.3 ? '#F2C14E' : k < 0.55 ? '#3a3a44' : '#26262e';
     c.beginPath(); c.arc(x + rnd() * 4, y, 4.2, 0, 7); c.fill();
   }
   c.fillStyle = '#0d0d10'; c.fillRect(0, 330, W, 12);
   // ad board
-  c.fillStyle = '#C8102E'; c.fillRect(0, 342, W, 26); c.fillStyle = '#fff'; c.font = '700 17px "Barlow Condensed", sans-serif'; c.textBaseline = 'middle';
-  for (let x = 30; x < W; x += 250) c.fillText('TTSC BUCHEN · DÜELLO', x, 356);
+  c.fillStyle = accent; c.fillRect(0, 342, W, 26); c.fillStyle = '#fff'; c.font = '700 17px "Barlow Condensed", sans-serif'; c.textBaseline = 'middle';
+  for (let x = 30; x < W; x += 250) c.fillText(text, x, 356);
   // floodlights
   [[90, 40], [W - 90, 40]].forEach(([x, y]) => { const r = c.createRadialGradient(x, y, 4, x, y, 260); r.addColorStop(0, 'rgba(255,245,220,.55)'); r.addColorStop(1, 'rgba(255,245,220,0)'); c.fillStyle = r; c.fillRect(x - 260, 0, 520, 320);
     c.fillStyle = '#fff8e6'; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) c.fillRect(x - 18 + i * 13, y - 8 + j * 9, 10, 7); });
@@ -96,7 +97,7 @@ function player(c, p, look, kit, img) {
 }
 // draws a whole frame. names: [left, right], kits: [{main, alt, shoe, skin, hair}], imgs: [Image|null]
 export function draw(c, s, o) {
-  c.drawImage(background(), 0, 0);
+  c.drawImage(background(o.boardText || 'DÜELLO'), 0, 0);
   s.p.forEach((p, i) => player(c, p, s.ball, o.kits[i], o.imgs[i]));
   ball(c, s.ball);
   goalFront(c);
@@ -112,7 +113,7 @@ export function draw(c, s, o) {
   if (s.pause > 0 && s.lastGoal != null) {
     const k = Math.min(1, (1.6 - s.pause) * 4);
     c.save(); c.globalAlpha = Math.min(1, s.pause * 2); c.translate(W / 2, H * 0.42); c.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k);
-    c.font = '800 110px "Barlow Condensed", sans-serif'; c.lineWidth = 10; c.strokeStyle = '#000'; c.strokeText(o.goalText, 0, 0); c.fillStyle = o.kits[s.lastGoal].main === '#C8102E' ? '#fff' : '#F2C14E'; c.fillText(o.goalText, 0, 0); c.restore();
+    c.font = '800 110px "Barlow Condensed", sans-serif'; c.lineWidth = 10; c.strokeStyle = '#000'; c.strokeText(o.goalText, 0, 0); c.fillStyle = s.lastGoal === 0 ? '#fff' : '#F2C14E'; c.fillText(o.goalText, 0, 0); c.restore();
   }
   c.textAlign = 'left';
 }

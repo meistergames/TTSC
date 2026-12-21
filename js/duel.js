@@ -2,12 +2,13 @@
 // The engine (js/duel/engine.js) is sport-neutral; football lives in js/duel/football.js.
 import { t } from './i18n.js';
 import * as S from './store.js';
+import { CLUB } from './club.js';
 import { STEP, newState, step, cpu } from './duel/engine.js';
 import { football, draw } from './duel/football.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KITS = {
-  home: { main: '#C8102E', alt: '#111', shoe: '#C8102E', skin: '#E9B98F', hair: '#2b1d14' },
+  home: { main: CLUB.colors.accent, alt: '#111', shoe: CLUB.colors.accent, skin: '#E9B98F', hair: '#2b1d14' },
   cpu: { main: '#1F6FEB', alt: '#F2C14E', shoe: '#1F6FEB', skin: '#C98B5E', hair: '#111' },
 };
 const first = n => String(n || '').split(' ')[0];
@@ -61,6 +62,7 @@ export function open(u) {
 
   function play() {
     S.logPlay('Düello');
+    football.accent = CLUB.colors.accent;
     const s = newState(football, { length: 180, target: st.target }), ai = {};
     const names = [me.name, t('du_cpu_name')];
     el.innerHTML = `<div class="du-stage"><canvas class="du-cv"></canvas><button class="du-x du-pause" data-d="menu" aria-label="×">×</button>
@@ -86,7 +88,7 @@ export function open(u) {
     fit(); addEventListener('resize', fit);
     el.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
     st.game = s; sound('whistle');
-    const opts = { names, kits: [KITS.home, KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), targetText: t('du_to', { n: st.target }), goldenText: t('du_golden') };
+    const opts = { names, kits: [KITS.home, KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), boardText: `${CLUB.name} · DÜELLO`.toUpperCase(), targetText: t('du_to', { n: st.target }), goldenText: t('du_golden') };
     let last = performance.now(), acc = 0;
     const frame = now => {
       if (st.game !== s) { removeEventListener('resize', fit); return; }
