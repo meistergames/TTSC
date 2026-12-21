@@ -1,3 +1,4 @@
+import { CLUB } from './club.js';
 import { t, T, setLang, getLang, locale, LANGS, TAGS, FB_TAGS, REASONS } from './i18n.js';
 import * as S from './store.js';
 
@@ -29,11 +30,11 @@ const IQ = [
   { id: 'taktik-karar', path: 'games/taktik/index.html', name: 'Taktik', sk: 'sk_decide', c: '#0F6B54', icon: 'M4 4h16v16H4zM4 12h16M12 4v16M8 8l2 2M16 14l-2 2' },
 ];
 // Public club links (website, Instagram, fan shop).
-const CLUB = [
-  { k: 'club_web', url: 'https://ttscbuchen.de', label: 'ttscbuchen.de', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z', c: '#C8102E' },
-  { k: 'club_insta', url: 'https://www.instagram.com/ttscbuchen/', label: '@ttscbuchen', icon: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM17.5 6.5h.01', c: '#D62976' },
-  { k: 'club_fussball', url: 'https://www.fussball.de/verein/ttsc-buchen-baden/-/id/00ES8GN9B800002IVV0AG08LVUPGND5I', label: 'fussball.de', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5l4 3-1.5 4.8h-5L8 10.5z', c: '#16834A' },
-  { k: 'club_shop', url: 'https://ttsc-buchen.fan12.de', label: 'ttsc-buchen.fan12.de', icon: 'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0', c: '#17181C' },
+const CLUB_LINKS = [
+  { k: 'club_web', url: CLUB.links.website, label: CLUB.links.website.replace(/^https:\/\/|\/$/g, ''), icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z', c: '#C8102E' },
+  { k: 'club_insta', url: CLUB.links.instagram, label: '@' + CLUB.links.instagram.split('/').filter(Boolean).pop(), icon: 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM17.5 6.5h.01', c: '#D62976' },
+  { k: 'club_fussball', url: CLUB.links.fussball, label: 'fussball.de', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5l4 3-1.5 4.8h-5L8 10.5z', c: '#16834A' },
+  { k: 'club_shop', url: CLUB.links.shop, label: CLUB.links.shop.replace(/^https:\/\/|\/$/g, ''), icon: 'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0', c: '#17181C' },
 ];
 
 // Module tiles on the home screen. Which ones a person sees comes from S.can().
@@ -176,7 +177,7 @@ export function render() {
   app.className = r === 'msg' && id !== 'notes' && S.can(u, 'msg') ? 'chat-mode' : '';
   app.innerHTML = `
     <header class="top">
-      ${r === '' ? `<a href="#/" class="brand"><img src="assets/logo.png" alt="" width="30" height="31"><span>${t('appName')}</span></a>`
+      ${r === '' ? `<a href="#/" class="brand"><img src="${CLUB.crest}" alt="" width="34" height="35"><div><span>${t('appName')}</span><small><i></i>${esc((S.league() || STATIC_LEAGUE)?.league || CLUB.league)}</small></div></a>`
         : `<button class="back-btn" data-act="back" aria-label="${t('back')}">‹</button><span class="top-t">${esc(title)}</span>`}
       <a class="me-chip" href="#/me">${avatar(u, 'sm')}<span>${esc(u.name.split(' ')[0])}</span></a>
     </header>
@@ -250,14 +251,14 @@ function viewHome(_, u) {
   const today = new Date();
   let html = `<section class="hero"><div class="hero-glow"></div>
       <div class="hero-top"><div><small class="hero-date">${today.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</small>
-        <h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])}</h1></div></div>
+        <h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])} 👋</h1>${heroLine(u, b)}</div></div>
       ${storyRow(u)}</section>`;
   const slides = homeSlides(u);
   html += `<div class="home-grid"><div class="home-main">
     <section class="carousel"><div class="car-track">${slides.join('')}</div>
       <div class="car-dots">${slides.map((_, i) => `<i data-i="${i}"></i>`).join('')}</div></section>
     ${S.isAdmin(u) ? `<a class="car-admin" href="#/slides">${ic('pen')} ${t('slides_manage')}</a>` : ''}
-    ${next && S.isTeam(u) ? `<div class="sec-t">${t('home_next')}</div>${eventCard(next, u, true)}` : ''}
+    ${upNext(u)}
   </div><div class="home-side">`;
   if (S.isAdmin(u) && S.pendingUsers().length) html += `<a class="card notice" href="#/members"><span class="dot"></span><b>${t('pending_n', { n: S.pendingUsers().length })}</b><span class="chev">›</span></a>`;
   if (S.isPlaying(u)) {
@@ -298,6 +299,46 @@ const crestImg = '<img class="sl-crest" src="assets/logo.png" alt="" width="58" 
 function slide(k, href, inner, ext = false) {
   return `<a class="slide sl-${k}" href="${href}" ${ext ? 'target="_blank" rel="noopener"' : ''}>${inner}</a>`;
 }
+// "12 Tage · 4 Std." until kick-off; under a day hours and minutes
+function countdown(e) {
+  const ms = new Date(`${e.date}T${e.time || '15:00'}:00`) - Date.now(); if (ms <= 0) return t('live_now');
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+  return d ? t('cd_dh', { d, h }) : t('cd_hm', { h, m });
+}
+// "Rasenplatz, Frankenlandstadion Buchen (Platz 2), Street 3, 74722 Town" → "Frankenlandstadion Buchen (Platz 2)"
+const shortPlace = p => { const a = p.split(',').map(x => x.trim()); return /platz$|rasen$/i.test(a[0]) && a[1] ? a[1] : a[0]; };
+function heroLine(u, b) {
+  const nm = S.upcoming().find(e => e.type === 'match'), parts = [];
+  if (nm) parts.push(t('hero_next', { n: Math.max(0, daysTo(nm.date)) }));
+  if (b.msg) parts.push(t('hero_msgs', { n: b.msg }));
+  return parts.length ? `<p class="hero-line">${parts.join(' · ')}</p>` : '';
+}
+// the next things as small rows (training, matches, events), the last result and the team of the week
+function upNext(u) {
+  const list = S.upcoming().slice(0, 3), lm = S.pastEvents().find(e => e.type === 'match' && e.result), tw = S.lastRatedMatch();
+  const row = (href, icon, title, sub, extra = '', act = '') => `<a class="nx-row" href="${href}" ${act}><span class="nx-ic">${icon}</span><span class="grow"><b>${title}</b><small>${sub}</small></span>${extra}<span class="chev">›</span></a>`;
+  const rsvp = e => { if (!S.isTeam(u) || e.type === 'event') return ''; const st = S.rsvp(e.id, u.id)?.s;
+    return st ? `<span class="nx-st ${st}">${st === 'yes' ? ic('check') : ic('x')}</span>` : `<span class="nx-st q">?</span>`; };
+  let h = `<div class="sec-h"><span class="sec-t">${t('nx_title')}</span><a href="#/cal">${t('nx_all')} ›</a></div><div class="nx">`;
+  h += list.map(e => row('#/ev/' + e.id, e.type === 'match' ? `<img src="${CLUB.crest}" alt="" width="22" height="23">` : ic(e.type === 'training' ? 'cone' : 'flag'),
+    `${evTitle(e)}`, `${fmtDate(e.date, { weekday: 'long' })} · ${e.time}${e.place ? ' · ' + esc(shortPlace(e.place)) : ''}`, rsvp(e))).join('');
+  if (lm) { const r = lm.result, k = r.us > r.them ? 'w' : r.us === r.them ? 'd' : 'l';
+    h += row('#/ev/' + lm.id, ic('star'), t('nx_last'), `${lm.home ? `${CLUB.short} ${r.us}:${r.them} ${esc(lm.opponent)}` : `${esc(lm.opponent)} ${r.them}:${r.us} ${CLUB.short}`} · ${t('res_' + k)}`); }
+  if (tw) h += row('#/', ic('medal'), t('totw_title'), `${evTitle(tw)} · ${fmtDate(tw.date)}`, '', `data-act="totw" data-id="${tw.id}"`);
+  return h + '</div>';
+}
+// team of the week on a pitch: lines from the club's formation (goalkeeper, defence, midfield, attack)
+async function totwSheet(eid) {
+  const e = S.event(eid), f = CLUB.formation, lines = [f[0], f[1], f.slice(2, -1).reduce((a, b) => a + b, 0), f[f.length - 1]];
+  sheet(`<h3>${t('totw_title')}</h3><p class="small muted">${evTitle(e)} · ${fmtDate(e.date)}</p><div class="pitch" id="totw"><div class="muted center">…</div></div><p class="small muted">${t('totw_hint')}</p>
+    <div class="sheet-btns"><button class="btn" data-act="close-sheet">${t('close')}</button></div>`);
+  const xi = await S.teamOfWeek(eid, lines), box = $('#totw'); if (!box) return;
+  if (!xi || !xi.length) { box.innerHTML = `<div class="muted center">${t('totw_none')}</div>`; return; }
+  // fill each line with its own position first, then with the flexible picks
+  const by = k => xi.filter(x => x.pos === k), ex = by('EX'), take = (arr, n) => { const o = arr.slice(0, n); while (o.length < n && ex.length) o.push(ex.shift()); return o; };
+  const L = [take(by('ST'), lines[3]), take(by('MF'), lines[2]), take(by('AB'), lines[1]), take(by('TW'), lines[0])];
+  box.innerHTML = L.map(line => `<div class="pl-line">${line.map(x => `<span class="pl">${avatar(S.user(x.pid) || { name: x.name, role: 'player' }, 'sm')}<b>${esc(x.name.split(' ').slice(-1)[0])}</b></span>`).join('')}</div>`).join('');
+}
 function homeSlides(u) {
   const out = [];
   // live match first
@@ -305,13 +346,14 @@ function homeSlides(u) {
     out.push(slide('live', '#/ev/' + e.id, `<span class="sl-kick"><i class="sl-dot"></i>${l.phase === 'end' ? t('live_end') : t('live_now')}${min ? ' · ' + min + "'" : l.phase === 'ht' ? ' · ' + t('live_ht') : ''}</span>
       <div class="sl-score">${e.home ? crestImg : oppBadge(e.opponent)}<b>${e.home ? `${l.us}:${l.them}` : `${l.them}:${l.us}`}</b>${e.home ? oppBadge(e.opponent) : crestImg}</div>
       <span class="sl-sub">${evTitle(e)}</span>`)); });
-  // next match
+  // next match: both crests, countdown, date and place, tip button, what the club tips
   const nm = S.upcoming().find(e => e.type === 'match');
-  if (nm) { const tipOpen = S.tipOpen(nm) && !S.myTip(nm.id);
-    out.push(slide('next', tipOpen ? '#/tips' : '#/ev/' + nm.id, `<span class="sl-kick">${t('sl_next')} · ${whenTxt(nm.date)}</span>
-      <div class="sl-vs">${nm.home ? crestImg : oppBadge(nm.opponent)}<b>VS</b>${nm.home ? oppBadge(nm.opponent) : crestImg}</div>
-      <b class="sl-title ${nm.opponent.length > 18 ? 'long' : ''}">${esc(nm.opponent)}</b><span class="sl-sub">${fmtDate(nm.date, { weekday: 'long' })} · ${nm.time}${nm.place ? ' · ' + esc(nm.place) : ''}</span>
-      ${tipOpen ? `<span class="sl-cta">${t('sl_cta_tip')} ›</span>` : ''}`)); }
+  if (nm) { const tipOpen = S.tipOpen(nm) && !S.myTip(nm.id), us = `<span class="mc-team">${crestImg}<b>${esc(CLUB.name)}</b></span>`,
+      them = `<span class="mc-team"><span class="sl-opp" data-logo="${esc(nm.opponent)}">${esc(initials(nm.opponent))}</span><b>${esc(nm.opponent)}</b></span>`;
+    out.push(slide('next', tipOpen ? '#/tips' : '#/ev/' + nm.id, `<div class="mc-top"><span class="mc-pill">${ic('flag')} ${t('sl_next')} · ${whenTxt(nm.date)}</span><small>${esc((S.league() || STATIC_LEAGUE)?.league || CLUB.league)}</small></div>
+      <div class="mc-teams">${nm.home ? us : them}<span class="mc-mid"><b>VS</b><small>${countdown(nm)}</small><span>${nm.time}</span></span>${nm.home ? them : us}</div>
+      <div class="mc-meta"><span>${ic('flag')} ${fmtDate(nm.date, { weekday: 'long' })} · ${nm.home ? t('mc_home') : t('mc_away')}</span>${nm.place ? `<span>📍 ${esc(shortPlace(nm.place))}</span>` : ''}</div>
+      <div class="mc-foot">${tipOpen ? `<span class="sl-cta">${t('sl_cta_tip')} ›</span>` : `<span></span>`}<span class="mc-split" data-split="${nm.id}"></span></div>`)); }
   // last result, player of the match, rating
   const lm = S.pastEvents().find(e => e.type === 'match' && e.result);
   if (lm) { const m = S.rateSummary(lm.id)?.motm || [], due = S.rateDue()?.id === lm.id;
@@ -348,8 +390,8 @@ function homeSlides(u) {
   out.push(slide('iq', '#/games', `<span class="sl-kick">${t('iq_league')}</span>${iq.length ? `<div class="sl-rank">${iq.slice(0, 3).map((r, i) => `<span><i>${i + 1}</i>${esc(r.name)}<b>${r.points}</b></span>`).join('')}</div>` : `<span class="sl-big-ic">${ic('bulb')}</span>`}<span class="sl-cta">${t('sl_cta_play')} ›</span>`));
   // graphics studio, fanshop, club website
   out.push(slide('studio', '#/share', `<span class="sl-kick">${t('mod_share')}</span><span class="sl-big-ic">${svg(ICONS.share)}</span><b class="sl-title">${t('sl_studio_t')}</b><span class="sl-cta">${t('sl_cta_make')} ›</span>`));
-  out.push(slide('shop', 'https://ttsc-buchen.fan12.de/', `<span class="sl-kick">FANSHOP</span>${crestImg}<b class="sl-title">${t('sl_shop_t')}</b><span class="sl-sub">${t('sl_shop_s')}</span><span class="sl-cta">${t('sl_cta_shop')} ›</span>`, true));
-  out.push(slide('site', 'https://ttscbuchen.de/', `<span class="sl-kick">ttscbuchen.de</span><b class="sl-title">${t('sl_site_t')}</b><span class="sl-sub">${t('sl_site_s')}</span><span class="sl-cta">${t('sl_cta_site')} ›</span>`, true));
+  out.push(slide('shop', CLUB.links.shop, `<span class="sl-kick">FANSHOP</span>${crestImg}<b class="sl-title">${t('sl_shop_t')}</b><span class="sl-sub">${t('sl_shop_s')}</span><span class="sl-cta">${t('sl_cta_shop')} ›</span>`, true));
+  out.push(slide('site', CLUB.links.website, `<span class="sl-kick">${CLUB.links.website.replace(/^https:\/\/|\/$/g, '')}</span><b class="sl-title">${t('sl_site_t')}</b><span class="sl-sub">${t('sl_site_s')}</span><span class="sl-cta">${t('sl_cta_site')} ›</span>`, true));
   return out;
 }
 // sliding: by itself every 5.5 s, by finger any time (then it waits a little); keeps its place when the data refreshes
@@ -370,6 +412,9 @@ function initCarousel() {
     if (document.hidden || Date.now() < carHold || n < 2) return;
     const i = (carIdx + 1) % n; tr.scrollTo({ left: i * step(), behavior: i ? 'smooth' : 'instant' });
   }, 5500);
+  document.querySelectorAll('[data-logo]').forEach(async el => { const src = await S.clubLogo(el.dataset.logo); if (src && el.isConnected) el.outerHTML = `<img class="sl-crest opp" src="${src}" alt="">`; });
+  document.querySelectorAll('[data-split]').forEach(async el => { const sp = await S.tipSplit(el.dataset.split); if (!sp || sp.n < 3 || !el.isConnected) return; const w = Math.round(sp.w / sp.n * 100);
+    el.innerHTML = `<b>${t('mc_pct', { w })} ${t('mc_win', { c: CLUB.short })}</b><i><u style="width:${w}%"></u></i><small>${t('mc_tips', { n: sp.n })}</small>`; el.classList.add('on'); });
   document.querySelectorAll('img[data-slide]').forEach(async img => { const x = S.homeSlides().find(s => s.id === img.dataset.slide); const url = x && await S.slideUrl(x); if (url) img.src = url; });
 }
 // admin: own slides for the home screen (picture, title, line, link, until)
@@ -1147,7 +1192,7 @@ function addGameSheet() {
 // ---------- club: public links ----------
 function viewClub() {
   return `<section class="card club-h"><img src="assets/logo.png" alt="TTSC Buchen" width="72" height="75"><div><h1>TTSC Buchen e.V.</h1><p class="muted">${t('club_since')}</p></div></section>
-    <section class="card list">${CLUB.map(l => `<a class="row" href="${l.url}" target="_blank" rel="noopener"><span class="ti sm" style="--c:${l.c}">${svg(l.icon)}</span><span class="grow"><b>${t(l.k)}</b><small>${l.label}</small></span><span class="chev">›</span></a>`).join('')}</section>
+    <section class="card list">${CLUB_LINKS.map(l => `<a class="row" href="${l.url}" target="_blank" rel="noopener"><span class="ti sm" style="--c:${l.c}">${svg(l.icon)}</span><span class="grow"><b>${t(l.k)}</b><small>${l.label}</small></span><span class="chev">›</span></a>`).join('')}</section>
     <button class="btn primary block" data-act="share-app">${ic('share')} ${t('share_app')}</button>
     ${S.isStaff(S.me()) ? `<button class="btn block" data-act="show-qr">${ic('qr')} ${t('join_qr')}</button>` : ''}
     <a class="link-btn" href="datenschutz.html">${t('privacy')}</a>`;
@@ -1602,6 +1647,7 @@ document.addEventListener('click', ev => {
     case 'aw-announce': if (b.dataset.sure) { S.announceAwards(); toast(t('aw_sent')); render(); } else { b.dataset.sure = '1'; b.textContent = t('aw_sure'); } break;
     case 'gfx-format': gfx.format = b.dataset.v; render(); break;
     case 'slide-new': slideSheet(); break;
+    case 'totw': ev.preventDefault(); totwSheet(b.dataset.id); break;
     case 'av-del': S.removeAvatar(); render(); break;
     case 'menu': $('#drawer')?.classList.add('open'); break;
     case 'menu-close': $('#drawer')?.classList.remove('open'); break;

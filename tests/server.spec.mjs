@@ -338,6 +338,16 @@ try {
     check((await fetch(url + 'rest/v1/stories?id=eq.' + sid, { method: 'DELETE', headers: { ...H(aTok), Prefer: 'return=representation' } }).then(x => x.json())).length === 1, 'the admin deletes any story');
   }
 
+  // what the club tips (no names) and the team of the week (names only, after the rating window)
+  {
+    const e = psql(`insert into events (type, opponent, home, date, time) values ('match', 'Split FC', true, current_date + 3, '15:00') returning id`);
+    psql(`insert into predictions (event_id, user_id, us, them) select '${e}', id, 2, 1 from profiles where role in ('player','member') limit 3`);
+    const sp = await (await fetch(url + 'rest/v1/rpc/tip_split', { method: 'POST', headers: H(stTok), body: JSON.stringify({ e }) })).json();
+    check(sp[0] && sp[0].n >= 1 && sp[0].w === sp[0].n && !JSON.stringify(sp).includes('user'), 'tip split: counts only, no names');
+    const tw = await (await fetch(url + 'rest/v1/rpc/team_of_week', { method: 'POST', headers: H(stTok), body: JSON.stringify({ e }) })).json();
+    check(Array.isArray(tw) && tw.length === 0, 'team of the week stays empty before the rating window closes');
+  }
+
   // profile photos: own folder only, the club sees them
   {
     const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;

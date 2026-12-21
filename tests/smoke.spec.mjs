@@ -96,6 +96,10 @@ await page.waitForTimeout(900); await shot('05h-home'); await page.evaluate(() =
 { const a = await page.locator('.car-track').evaluate(e => e.scrollLeft); await page.waitForTimeout(6200); const b = await page.locator('.car-track').evaluate(e => e.scrollLeft); check(b > a, 'slides move by themselves'); }
 check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'home is not wider than the screen');
 check(await page.locator('.car-track .slide').evaluateAll(a => a.every(e => { const b = e.getBoundingClientRect(); return [...e.children].every(c => c.getBoundingClientRect().bottom <= b.bottom + 1); })), 'no slide is cut off');
+check(await page.locator('.slide.sl-next .mc-teams .mc-team').count() === 2 && await page.locator('.nx .nx-row').count() >= 3, 'match card with both teams, list of the next things');
+check(await page.waitForSelector('.mc-split.on', { timeout: 3000 }).then(() => true, () => false), 'what the club tips, without names');
+await page.click('[data-act="totw"]'); await page.waitForSelector('.pitch .pl', { timeout: 3000 }).catch(() => {});
+check(await page.locator('.pitch .pl').count() === 11, 'team of the week: eleven players on the pitch'); await shot('05w-totw'); await page.click('.sheet [data-act="close-sheet"]');
 check(await page.locator('.home-main .tile-m, .home-side .tile-m').count() === 0 && await page.locator('.tabbar a, .tabbar button').count() === 5, 'modules moved to the bottom bar and the menu');
 await page.click('.tabbar [data-act="menu"]'); await page.waitForTimeout(400); check(await page.locator('.drawer.open .dr-grid .tile-m').count() >= 6, 'menu opens from the right with all modules');
 await shot('05m-menu'); await page.click('.dr-x'); await page.waitForTimeout(300);
@@ -135,7 +139,7 @@ await page.setViewportSize({ width: 390, height: 844 });
 { const b = await page.locator('#sc').boundingBox(); check(b && b.y >= 40 && b.y < 200, 'picture stays on screen while scrolling the controls'); }
 await shot('05u-story-scrolled');
 await page.click('#spost'); await page.waitForTimeout(400);
-check((await page.locator('.st-row').innerText()).includes('Deine'), 'my story on home');
+check((await page.locator('.st-row').innerText()).includes('Du'), 'my story on home');
 await page.locator('.st-row .st-c').nth(1).click(); await page.waitForSelector('.story-view');
 check(await page.locator('[data-act="story-viewers"]').count() === 1 && await page.locator('[data-act="story-report"]').count() === 0, 'own story: viewers, no report');
 await page.click('[data-act="story-close"]');
@@ -251,7 +255,8 @@ await as('b1');
 await go('members'); check(await page.locator('select[data-act-change="role"]').count() > 0, 'admin sees roles');
 await go('p/p1'); check(await page.locator('.iq-card').count() === 1 && !(await page.locator('.view').innerText()).includes('Secret coach note'), 'admin sees game results, not coach notes');
 await go('games'); check((await page.locator('[data-act="game-add"]').count()) === 1, 'admin can add his own games');
-await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]'); await page.locator('.ev-match a.ev-main').first().click(); await page.waitForSelector('.card.motm', { timeout: 3000 }).catch(() => {});
+// the newest match may still be inside its 3-day rating window (depends on the weekday): take the first one with a result
+for (let k = 0; k < 3; k++) { await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]'); await page.locator('.ev-match a.ev-main').nth(k).click(); await page.waitForTimeout(300); if (await page.locator('.card.motm').count()) break; }
 check(await page.locator('.card.motm').count() === 1 && (await page.locator('.view').innerText()).includes('Ø'), 'past match: player of the match and the ratings table for the admin');
 await shot('09-motm');
 // admin announces the season awards: confirm twice, then the home card shows

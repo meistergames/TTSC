@@ -474,6 +474,26 @@ export function deleteStory(id) {
   W(async () => { if (s.path) await R.removeFiles([s.path]); await R.remove('stories', 'id=eq.' + id); });
 }
 
+// ---------- what the club tips for a match (no names), and the team of the week ----------
+const cache5 = {};
+const cached = (key, fn) => { const c = cache5[key]; if (c && c.until > Date.now()) return c.p; const p = fn().catch(() => null); cache5[key] = { p, until: Date.now() + 5 * 60e3 }; return p; };
+export function tipSplit(eid) {
+  if (mode !== 'server') { const ts = (db.tips || []).filter(x => x.eid === eid); return Promise.resolve({ w: ts.filter(x => x.us > x.them).length, d: ts.filter(x => x.us === x.them).length, l: ts.filter(x => x.us < x.them).length, n: ts.length }); }
+  return cached('split' + eid, () => R.rpc('tip_split', { e: eid }).then(r => r[0] || null));
+}
+// last match whose rating window has closed
+export const lastRatedMatch = () => pastEvents().find(e => e.type === 'match' && e.result && rateState(e)?.closed && (mode === 'server' || (db.ratings || []).some(r => r.eid === e.id)));
+export function teamOfWeek(eid, lines) {
+  if (mode === 'server') return cached('totw' + eid, () => R.rpc('team_of_week', { e: eid, lines }).then(r => r.map(x => ({ pid: x.player_id, name: x.name, pos: x.pos }))));
+  const by = {}; (db.ratings || []).filter(r => r.eid === eid).forEach(r => { (by[r.pid] ||= []).push(r.r); });
+  const p = Object.entries(by).filter(([, rs]) => rs.length >= 3).map(([pid, rs]) => ({ pid, name: user(pid)?.name || '', pos: user(pid)?.pos || 'MF', av: rs.reduce((a, b) => a + b, 0) / rs.length })).sort((a, b) => b.av - a.av);
+  const cap = { TW: lines[0], AB: lines[1], MF: lines[2], ST: lines[3] }, used = {}, pick = [];
+  p.forEach(x => { if ((used[x.pos] || 0) < (cap[x.pos] ?? 0)) { used[x.pos] = (used[x.pos] || 0) + 1; pick.push(x); } });
+  const need = lines.reduce((a, b) => a + b, 0) - pick.length;
+  p.filter(x => !pick.includes(x) && x.pos !== 'TW').slice(0, Math.max(0, need)).forEach(x => pick.push({ ...x, pos: 'EX' }));
+  return Promise.resolve(pick.map(({ pid, name, pos }) => ({ pid, name, pos })));
+}
+
 // ---------- profile photos ----------
 // one batch of short-lived links for all profile photos, then redraw
 async function signAvatars() {

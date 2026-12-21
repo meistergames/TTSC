@@ -664,3 +664,35 @@ create policy bonus_a_own on public.bonus_answers for all using (user_id = auth.
   with check (user_id = auth.uid() and public.is_club() and public.bonus_open(question_id));
 
 notify pgrst, 'reload schema';
+
+-- (these read tables made further up, so they stay at the end)
+-- ---------- what the club tips (no names): win / draw / loss counts for one match, from TTSC's view ----------
+create or replace function public.tip_split(e uuid) returns table (w int, d int, l int, n int)
+language sql stable security definer set search_path = public as $$
+  select count(*) filter (where p.us > p.them)::int, count(*) filter (where p.us = p.them)::int, count(*) filter (where p.us < p.them)::int, count(*)::int
+  from predictions p where p.event_id = e and public.is_club() $$;
+revoke execute on function public.tip_split(uuid) from public, anon;
+grant execute on function public.tip_split(uuid) to authenticated;
+
+-- ---------- team of the week: the best-rated player per position after the rating window has closed ----------
+-- Only names and positions come out, never the averages (single ratings and averages stay private).
+-- lines = goalkeepers, defenders, midfielders, forwards (from the club's formation); empty places are filled
+-- with the next best players who played, whatever their position.
+create or replace function public.team_of_week(e uuid, lines int[] default '{1,4,5,1}') returns table (player_id uuid, name text, pos text, slot int)
+language sql stable security definer set search_path = public as $$
+  with ok as (select 1 from events x where x.id = e and now() >= public.kickoff(x) + interval '3 days' and public.is_club()),
+  a as (select r.player_id, avg(r.rating) av, count(*) n from match_ratings r where r.event_id = e group by 1 having count(*) >= 3),
+  p as (select a.player_id, pr.name, coalesce(pr.pos, 'MF') pos, a.av, coalesce(ms.goals, 0) g, coalesce(ms.minutes, 0) mins
+        from a join profiles pr on pr.id = a.player_id left join match_stats ms on ms.event_id = e and ms.player_id = a.player_id),
+  r as (select p.*, row_number() over (partition by p.pos order by p.av desc, p.g desc, p.mins desc) rk,
+          case p.pos when 'TW' then lines[1] when 'AB' then lines[2] when 'MF' then lines[3] else lines[4] end cap from p),
+  picked as (select r.player_id, r.name, r.pos, r.av from r where r.rk <= r.cap),
+  need as (select greatest(0, lines[1] + lines[2] + lines[3] + lines[4] - (select count(*) from picked))::int k),
+  extra as (select p.player_id, p.name, 'EX'::text pos, p.av from p where p.player_id not in (select player_id from picked) and p.pos <> 'TW'
+            order by p.av desc limit (select k from need)),
+  allp as (select * from picked union all select * from extra)
+  select allp.player_id, allp.name, allp.pos, (row_number() over (order by case allp.pos when 'TW' then 0 when 'AB' then 1 when 'MF' then 2 when 'EX' then 3 else 4 end, allp.av desc))::int
+  from allp where exists (select 1 from ok) $$;
+revoke execute on function public.team_of_week(uuid, int[]) from public, anon;
+grant execute on function public.team_of_week(uuid, int[]) to authenticated;
+

@@ -184,6 +184,18 @@ select (select count(*) from linked) as linked, (select count(*) from upd) as up
         if res and res2: res[0]['updated'] = int(res[0]['updated']) + int(res2[0]['updated'])
         played = sum(1 for g in gs if g['result'])
         report.append(f'matches: {len(gs)} found, {played} with result' + (f', db: {res[0]}' if res else ''))
+        # venue of the next matches (from each match page: "Rasenplatz, Frankenlandstadion Buchen (Platz 2), Street 3, 74722 Town")
+        places = {}
+        for g in sorted([g for g in gs if not g['result']], key=lambda g: g['date'])[:8]:
+            try:
+                h = get(f'https://www.fussball.de/spiel/-/spiel/{g["fb_id"]}').decode('utf-8', 'replace')
+                m = re.search(r'class="location"[^>]*>(.*?)<span class="icon-location"', h, re.S)
+                if m and clean(m.group(1)): places[g['fb_id']] = clean(m.group(1))[:200]
+            except Exception as e: print('venue failed:', type(e).__name__)
+        if places and not DRY:
+            sql("update public.events e set place = v.place from (values " + ', '.join(f'({q(k)}, {q(v)})' for k, v in places.items()) +
+                ") v(fb_id, place) where e.fb_id = v.fb_id and e.place is distinct from v.place;")
+        report.append(f'venues: {len(places)}')
     else:
         report.append('matches: none recognised')
 
