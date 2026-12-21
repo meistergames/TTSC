@@ -127,7 +127,10 @@ export function open(u) {
   const el = document.createElement('div'); el.id = 'du'; el.className = 'du'; document.body.appendChild(el);
   const st = { level: +(S.pref('duel-level') ?? 1), target: +(S.pref('duel-target') || 5), mode: S.pref('duel-mode') === 'chaos' ? 'chaos' : 'normal', game: null, raf: 0 };
   const me = { name: first(u.name), img: null };
-  const src = S.avatarSrc(u.id); if (src) { me.img = new Image(); me.img.src = src; }
+  const loadPhoto = () => { const src = S.avatarSrc(u.id); if (src && me.img?.src !== src) { me.img = new Image(); me.img.src = src; } };
+  loadPhoto();
+  // the picture links may still be on their way right after the app starts (or older than 50 minutes): get them, then redraw
+  S.signPictures().then(() => { loadPhoto(); if (!st.game && el.querySelector('.du-menu:not(.du-end):not(.du-faceed)')) menu(); }).catch(() => {});
   const ownImg = () => { const o = S.duelHeadSrc(u.id); if (!o) return null; if (me.own?.src !== o) { me.own = new Image(); me.own.src = o; } return me.own; };
   // head: 'photo' (a picture added for Düello, else the profile photo) or 'toon' (a drawn character)
   const anyPic = () => !!(S.duelHeadSrc(u.id) || me.img);

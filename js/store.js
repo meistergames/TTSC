@@ -506,6 +506,8 @@ async function signAvatars() {
   Object.entries(got).forEach(([p, url]) => { urls[p] = { url, until: Date.now() + 50 * 60e3 }; });
   emit();
 }
+// make sure picture links are ready (and renewed when older than 50 minutes) before a screen needs them
+export const signPictures = () => signAvatars();
 export const avatarSrc = uid => { const p = (db.avatars || {})[uid]; if (!p) return null; if (p.startsWith('data:')) return p; return urls[p]?.url || null; };
 // a picture only for the Düello head (e.g. a drawn version of yourself); the profile photo stays
 export const duelHeadSrc = uid => { const p = (db.duel || {})[uid]?.headPath; if (!p) return null; if (p.startsWith('data:')) return p; return urls[p]?.url || null; };
