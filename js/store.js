@@ -500,13 +500,23 @@ export function teamOfWeek(eid, lines) {
 // ---------- profile photos ----------
 // one batch of short-lived links for all profile photos, then redraw
 async function signAvatars() {
-  const paths = Object.values(db.avatars || {}).filter(p => p && !(urls[p]?.until > Date.now()));
+  const paths = [...Object.values(db.avatars || {}), ...Object.values(db.duel || {}).map(d => d.headPath)].filter(p => p && !p.startsWith('data:') && !(urls[p]?.until > Date.now()));
   if (!paths.length) return;
   const got = await R.signUrls(paths).catch(() => ({}));
   Object.entries(got).forEach(([p, url]) => { urls[p] = { url, until: Date.now() + 50 * 60e3 }; });
   emit();
 }
 export const avatarSrc = uid => { const p = (db.avatars || {})[uid]; if (!p) return null; if (p.startsWith('data:')) return p; return urls[p]?.url || null; };
+// a picture only for the Düello head (e.g. a drawn version of yourself); the profile photo stays
+export const duelHeadSrc = uid => { const p = (db.duel || {})[uid]?.headPath; if (!p) return null; if (p.startsWith('data:')) return p; return urls[p]?.url || null; };
+export async function setDuelHead(blob) {
+  const u = me(); if (!u) return;
+  const prof = duelOf(u.id), old = prof.headPath;
+  if (mode === 'demo') { prof.headPath = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }); saveDuel(prof); return; }
+  const path = `${u.id}/duel-${crypto.randomUUID()}.jpg`;
+  await R.upload(path, blob); prof.headPath = path; saveDuel(prof); await signAvatars();
+  if (old && !old.startsWith('data:')) R.removeFiles([old]).catch(() => {});
+}
 export async function setAvatar(blob) {
   const u = me(); if (!u) return;
   if (mode === 'demo') { const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); }); (db.avatars ||= {})[u.id] = data; persist(); return; }

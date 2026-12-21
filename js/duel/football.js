@@ -111,6 +111,10 @@ export function player(c, p, look, kit, img) {
     c.fillStyle = '#222'; c.fillRect(-p.r, -p.r, p.r * 2, p.r * 2);
     c.drawImage(img, -img.naturalWidth * s / 2 + (f.x || 0) * p.r, -img.naturalHeight * s / 2 + (f.y || 0) * p.r, img.naturalWidth * s, img.naturalHeight * s); c.restore();
     c.lineWidth = 3; c.strokeStyle = kit.main; c.beginPath(); c.arc(0, 0, p.r - 1.5, 0, 7); c.stroke();
+  } else if (kit.char && ready(sprite(kit.char[kit.mood] || kit.char.n))) {
+    // a drawn character: normal, happy after scoring, angry after conceding; mirrored when facing left
+    const im = sprite(kit.char[kit.mood] || kit.char.n), h = p.r * 2.4, w = h * im.naturalWidth / im.naturalHeight;
+    c.save(); if (p.dir < 0) c.scale(-1, 1); c.drawImage(im, -w / 2, -h / 2 - p.r * 0.06, w, h); c.restore();
   } else {
     c.fillStyle = kit.skin; c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.fill();
     c.fillStyle = kit.hair; c.beginPath(); c.arc(0, -4, p.r, Math.PI * 1.03, Math.PI * 1.97); c.fill();
@@ -131,7 +135,7 @@ export function player(c, p, look, kit, img) {
 export function draw(c, s, o) {
   c.drawImage(background(o.boardText || 'DÜELLO'), 0, 0);
   chaosGround(c, s);
-  s.p.forEach((p, i) => { player(c, p, s.ball, o.kits[i], o.imgs[i]); effects(c, p, s.t); });
+  s.p.forEach((p, i) => { player(c, p, s.ball, o.moods ? { ...o.kits[i], mood: o.moods[i] } : o.kits[i], o.imgs[i]); effects(c, p, s.t); });
   chaosAir(c, s);
   ball(c, s.ball, o.ballStyle);
   goalFront(c);

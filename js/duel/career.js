@@ -40,7 +40,7 @@ const KIT = ['#1F6FEB', '#2E9E44', '#7A3FD1', '#E08A00', '#0FA3A3', '#D33F8C', '
 export const MAX_PTS = 10;
 export function opponent(prof) {
   const lg = Math.min(prof.lg, LEAGUES.length - 1), op = Math.min(prof.op, 2), i = lg * 3 + op;
-  return { name: OPP[lg][op], league: LEAGUES[lg], lg, op, lv: 0.2 + i / 29 * 2.05, mods: { speed: 1 + lg * 0.012, kick: 1 + lg * 0.018, jump: 1 + lg * 0.008 },
+  return { name: OPP[lg][op], league: LEAGUES[lg], lg, op, charN: (i * 5) % 12 + 1, lv: 0.2 + i / 29 * 2.05, mods: { speed: 1 + lg * 0.012, kick: 1 + lg * 0.018, jump: 1 + lg * 0.008 },
     kit: { main: KIT[(i * 7) % KIT.length], alt: '#F2C14E', shoe: KIT[(i * 7) % KIT.length], shoeImg: `assets/duel/shoe-${[2, 2, 4, 2, 3, 6, 2, 5, 7, 8][lg]}.webp`, skin: ['#C98B5E', '#E9B98F', '#8D5A3B', '#F1C9A5'][i % 4], hair: ['#111', '#5a3a1a', '#c9a04f', '#2b1d14'][i % 4] } };
 }
 export const statMods = pts => ({ kick: 1 + 0.035 * (pts.shot || 0), speed: 1 + 0.025 * (pts.speed || 0), jump: 1 + 0.025 * (pts.jump || 0) });
@@ -60,3 +60,7 @@ export function marketValue(prof) {
   return Math.round(v / 5000) * 5000;
 }
 export const money = (v, locale) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR', notation: v >= 1e6 ? 'compact' : 'standard', maximumFractionDigits: v >= 1e6 ? 1 : 0 }).format(v);
+
+// the 12 drawn characters (assets/duel/char-N-{n,a,h}.webp: normal, angry, happy)
+export const CHARS = 12;
+export const charOf = n => ({ n: `assets/duel/char-${n}-n.webp`, a: `assets/duel/char-${n}-a.webp`, h: `assets/duel/char-${n}-h.webp` });

@@ -920,3 +920,6 @@ img.du-sw { object-fit: contain; } .sw-shoe { width: 46px; height: 28px; } .sw-b
 .du-facecv { width: min(80vw, 320px); height: auto; aspect-ratio: 1; align-self: center; border-radius: 18px; touch-action: none; cursor: grab; }
 .du-faceed .du-lbl { display: flex; flex-direction: column; gap: 6px; } .du-zoom { width: 100%; accent-color: #F2C14E; }
 @media (orientation: portrait) { .du-stage { padding-top: 64px; } }
+.sw-ch { width: 44px; height: 48px; } .du-g.ch { width: 58px; height: 62px; }
+.du-row2 { display: flex; gap: 8px; } .du-row2 > * { flex: 1; text-align: center; }
+.du-up { display: block; cursor: pointer; }
