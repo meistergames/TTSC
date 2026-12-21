@@ -4,13 +4,13 @@ import { t, locale } from './i18n.js';
 import * as S from './store.js';
 import { CLUB } from './club.js';
 import { STEP, newState, step, cpu, throwChaos, canThrow, CHAOS } from './duel/engine.js';
-import { football, draw } from './duel/football.js';
+import { football, draw, sprite } from './duel/football.js';
 import * as CR from './duel/career.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KITS = {
   home: { main: CLUB.colors.accent, alt: '#111', shoe: CLUB.colors.accent, skin: '#E9B98F', hair: '#2b1d14' },
-  cpu: { main: '#1F6FEB', alt: '#F2C14E', shoe: '#1F6FEB', skin: '#C98B5E', hair: '#111' },
+  cpu: { main: '#1F6FEB', alt: '#F2C14E', shoe: '#1F6FEB', skin: '#C98B5E', hair: '#111', shoeImg: 'assets/duel/shoe-2.webp' },
 };
 const first = n => String(n || '').split(' ')[0];
 const record = () => { try { return JSON.parse(S.pref('duel-cpu') || '{}'); } catch (e) { return {}; } };
@@ -128,9 +128,8 @@ export function open(u) {
 
   // the look I wear: club colours unless I picked something from the locker
   const myKit = prof => { const sh = CR.gearOf(prof, 'shoe'), bd = CR.gearOf(prof, 'band');
-    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, shine: !!sh.shine, band: bd.g || bd.c || null }; };
-  const swatch = (kind, g) => kind === 'fx' ? `<span class="du-sw fx">${g.e}</span>` : kind === 'ball' ? `<span class="du-sw ball" style="--a:${g.c};--b:${g.p}"></span>`
-    : `<span class="du-sw ${kind}" style="background:${g.g ? `linear-gradient(90deg,${g.g.join(',')})` : g.c || CLUB.colors.accent}"></span>`;
+    return { ...KITS.home, shoe: sh.g || sh.c || KITS.home.shoe, band: bd.g || bd.c || null, shoeImg: sh.img, bandImg: bd.img, tint: CLUB.colors.accent }; };
+  const swatch = (kind, g) => kind === 'fx' ? `<span class="du-sw fx">${g.e}</span>` : `<img class="du-sw sw-${kind}" src="${g.tint ? sprite(g.img, CLUB.colors.accent).src || g.img : g.img}" alt="" loading="lazy">`;
   const bar = (n, max) => `<span class="du-bar">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 
   function menu() {

@@ -12,13 +12,15 @@ export function xpGain({ won, draw, goals, diff = 1, career = false }) {
 }
 
 // the look; unlocked by level. Colours only — nothing here changes the game
+const IMG = (k, n) => `assets/duel/${k}-${n}.webp`;
 export const GEAR = {
-  shoe: [{ id: 'club', lv: 1 }, { id: 'black', lv: 2, c: '#16161a' }, { id: 'gold', lv: 3, c: '#F2C14E' }, { id: 'neon', lv: 5, c: '#39FF14' },
-    { id: 'fire', lv: 7, g: ['#ffd23f', '#ff5a1a', '#c4001a'] }, { id: 'ice', lv: 9, c: '#8fe3ff' }, { id: 'rainbow', lv: 12, g: ['#ff3b3b', '#ffd23f', '#39d353', '#3b8bff', '#b44bff'] }, { id: 'diamond', lv: 15, c: '#dff8ff', shine: true }],
-  band: [{ id: 'club', lv: 1 }, { id: 'white', lv: 2, c: '#f4f4f4' }, { id: 'black', lv: 4, c: '#16161a' }, { id: 'gold', lv: 6, c: '#F2C14E' }, { id: 'pink', lv: 8, c: '#ff3fa4' }, { id: 'rainbow', lv: 11, g: ['#ff3b3b', '#ffd23f', '#39d353', '#3b8bff', '#b44bff'] }],
-  ball: [{ id: 'classic', lv: 1, c: '#ffffff', p: '#16161a' }, { id: 'retro', lv: 4, c: '#c98b4f', p: '#5a3414' }, { id: 'neon', lv: 7, c: '#e8ff3a', p: '#16161a' }, { id: 'gold', lv: 10, c: '#F2C14E', p: '#7a5a00' }, { id: 'fire', lv: 13, c: '#ff7a1a', p: '#8a1000' }],
+  shoe: [{ id: 'club', lv: 1, img: IMG('shoe', 1), tint: true }, { id: 'black', lv: 2, c: '#16161a', img: IMG('shoe', 2) }, { id: 'gold', lv: 3, c: '#F2C14E', img: IMG('shoe', 3) }, { id: 'neon', lv: 5, c: '#39FF14', img: IMG('shoe', 4) },
+    { id: 'fire', lv: 7, c: '#ff5a1a', img: IMG('shoe', 5) }, { id: 'ice', lv: 9, c: '#8fe3ff', img: IMG('shoe', 6) }, { id: 'rainbow', lv: 12, g: ['#ff3b3b', '#ffd23f', '#39d353', '#3b8bff', '#b44bff'], img: IMG('shoe', 7) }, { id: 'diamond', lv: 15, c: '#dff8ff', img: IMG('shoe', 8) }],
+  band: [{ id: 'club', lv: 1, img: IMG('band', 1), tint: true }, { id: 'white', lv: 2, c: '#f4f4f4', img: IMG('band', 2) }, { id: 'black', lv: 4, c: '#16161a', img: IMG('band', 3) }, { id: 'gold', lv: 6, c: '#F2C14E', img: IMG('band', 4) }, { id: 'pink', lv: 8, c: '#ff3fa4', img: IMG('band', 5) }, { id: 'rainbow', lv: 11, g: ['#ff3b3b', '#ffd23f', '#39d353', '#3b8bff', '#b44bff'], img: IMG('band', 6) }],
+  ball: [{ id: 'classic', lv: 1, c: '#ffffff', p: '#16161a', img: IMG('ball', 1) }, { id: 'retro', lv: 4, c: '#c98b4f', p: '#5a3414', img: IMG('ball', 2) }, { id: 'neon', lv: 7, c: '#e8ff3a', p: '#16161a', img: IMG('ball', 3) }, { id: 'gold', lv: 10, c: '#F2C14E', p: '#7a5a00', img: IMG('ball', 4) }, { id: 'fire', lv: 13, c: '#ff7a1a', p: '#8a1000', img: IMG('ball', 5) }],
   fx: [{ id: 'confetti', lv: 1, e: '🎉' }, { id: 'fireworks', lv: 4, e: '🎆' }, { id: 'lightning', lv: 8, e: '⚡' }, { id: 'stars', lv: 12, e: '⭐' }],
 };
+export const GEAR_FILES = Object.values(GEAR).flat().filter(g => g.img).map(g => g.img);
 export const gearOf = (prof, kind) => { const lv = level(prof.xp), list = GEAR[kind]; const g = list.find(x => x.id === prof.gear?.[kind]); return g && g.lv <= lv ? g : list[0]; };
 
 // career: 10 leagues × 3 invented opponents; strength grows on the way up
@@ -32,7 +34,7 @@ export const MAX_PTS = 10;
 export function opponent(prof) {
   const lg = Math.min(prof.lg, LEAGUES.length - 1), op = Math.min(prof.op, 2), i = lg * 3 + op;
   return { name: OPP[lg][op], league: LEAGUES[lg], lg, op, lv: 0.2 + i / 29 * 2.05, mods: { speed: 1 + lg * 0.012, kick: 1 + lg * 0.018, jump: 1 + lg * 0.008 },
-    kit: { main: KIT[(i * 7) % KIT.length], alt: '#F2C14E', shoe: KIT[(i * 7) % KIT.length], skin: ['#C98B5E', '#E9B98F', '#8D5A3B', '#F1C9A5'][i % 4], hair: ['#111', '#5a3a1a', '#c9a04f', '#2b1d14'][i % 4] } };
+    kit: { main: KIT[(i * 7) % KIT.length], alt: '#F2C14E', shoe: KIT[(i * 7) % KIT.length], shoeImg: `assets/duel/shoe-${[2, 2, 4, 2, 3, 6, 2, 5, 7, 8][lg]}.webp`, skin: ['#C98B5E', '#E9B98F', '#8D5A3B', '#F1C9A5'][i % 4], hair: ['#111', '#5a3a1a', '#c9a04f', '#2b1d14'][i % 4] } };
 }
 export const statMods = pts => ({ kick: 1 + 0.035 * (pts.shot || 0), speed: 1 + 0.025 * (pts.speed || 0), jump: 1 + 0.025 * (pts.jump || 0) });
 // after a career match: returns { promoted, champion } and updates prof in place

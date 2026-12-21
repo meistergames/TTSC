@@ -62,12 +62,30 @@ function ball(c, b, st) {
   const h = Math.max(0, GROUND - b.y), k = Math.max(0.25, 1 - h / 400);
   c.fillStyle = `rgba(0,0,0,${0.35 * k})`; c.beginPath(); c.ellipse(b.x, GROUND + 3, b.r * k * 1.1, 4 * k, 0, 0, 7); c.fill();
   c.save(); c.translate(b.x, b.y); c.rotate(b.spin);
+  if (st.img && ready(st.im ||= sprite(st.img))) { c.drawImage(st.im, -b.r, -b.r, b.r * 2, b.r * 2); c.restore(); return; }
   c.fillStyle = st.c; c.beginPath(); c.arc(0, 0, b.r, 0, 7); c.fill();
   c.fillStyle = st.p; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.2566 - 1.57; c.lineTo(Math.cos(a) * b.r * 0.42, Math.sin(a) * b.r * 0.42); } c.fill();
   for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.63; c.beginPath(); c.arc(Math.cos(a) * b.r * 0.98, Math.sin(a) * b.r * 0.98, b.r * 0.3, 0, 7); c.fill(); }
   c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, b.r - 0.7, 0, 7); c.stroke();
   c.restore();
 }
+// pictures from the locker (assets/duel/*.webp). The club's own boot and headband are drawn red;
+// for a club with another colour they are recoloured once here.
+const sprites = {};
+export function sprite(src, tintTo) {
+  const key = src + (tintTo || ''); if (sprites[key]) return sprites[key];
+  const im = new Image(); sprites[key] = im;
+  if (!tintTo || !needsTint(tintTo)) { im.src = src; return im; }
+  const raw = new Image(); raw.onload = () => { try {
+    const cv = document.createElement('canvas'); cv.width = raw.naturalWidth; cv.height = raw.naturalHeight; const x = cv.getContext('2d'); x.drawImage(raw, 0, 0);
+    const d = x.getImageData(0, 0, cv.width, cv.height), px = d.data, [tr, tg, tb] = hex(tintTo);
+    for (let i = 0; i < px.length; i += 4) { const r = px[i], g = px[i + 1], b = px[i + 2]; if (r > g + 40 && r > b + 40) { const l = r / 200; px[i] = Math.min(255, tr * l); px[i + 1] = Math.min(255, tg * l); px[i + 2] = Math.min(255, tb * l); } }
+    x.putImageData(d, 0, 0); im.src = cv.toDataURL(); } catch (e) { im.src = src; } };
+  raw.src = src; return im;
+}
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function needsTint(h) { const [r, g, b] = hex(h); return !(r > 150 && g < 80 && b < 90); } // already red: keep the picture
+const ready = im => im && im.complete && im.naturalWidth;
 // a colour or a gradient (list of colours) across a width
 const paint = (c, v, w) => { if (!Array.isArray(v)) return v; const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); v.forEach((col, i) => g.addColorStop(i / (v.length - 1), col)); return g; };
 // a player: shoe + big head (photo in a ring of the team colour, or a drawn face with a headband)
@@ -76,11 +94,14 @@ function player(c, p, look, kit, img) {
   c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(p.x, GROUND + 3, p.r * 0.9, 6, 0, 0, 7); c.fill();
   // shoe
   c.save(); c.translate(ft.x, ft.y); c.scale(p.dir, 1); c.rotate(-ft.a * 0.8);
-  c.fillStyle = paint(c, kit.shoe, 38); c.beginPath(); c.ellipse(4, 0, 19, 10, 0, 0, 7); c.fill();
+  const si = kit.shoeImg && sprite(kit.shoeImg, kit.tint);
+  if (ready(si)) { const w = 50, h = w * si.naturalHeight / si.naturalWidth; c.drawImage(si, -w / 2 + 5, -h / 2 - 2, w, h); c.restore(); }
+  else { c.fillStyle = paint(c, kit.shoe, 38); c.beginPath(); c.ellipse(4, 0, 19, 10, 0, 0, 7); c.fill();
   if (kit.shine && Math.sin(Date.now() / 180) > 0.4) { c.fillStyle = '#fff'; c.beginPath(); c.arc(12, -4, 2.5, 0, 7); c.fill(); }
   c.fillStyle = '#fff'; c.fillRect(-6, -3, 16, 3); c.fillStyle = '#111'; c.fillRect(-12, 7, 32, 3);
-  c.restore();
+  c.restore(); }
   // head
+  const bi = kit.bandImg && sprite(kit.bandImg, kit.tint);
   c.save(); c.translate(p.x, p.y);
   if (img && img.complete && img.naturalWidth) {
     c.save(); c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.clip();
@@ -89,14 +110,16 @@ function player(c, p, look, kit, img) {
   } else {
     c.fillStyle = kit.skin; c.beginPath(); c.arc(0, 0, p.r, 0, 7); c.fill();
     c.fillStyle = kit.hair; c.beginPath(); c.arc(0, -4, p.r, Math.PI * 1.03, Math.PI * 1.97); c.fill();
-    c.fillStyle = paint(c, kit.band || kit.main, p.r * 2); c.fillRect(-p.r, -p.r * 0.42, p.r * 2, p.r * 0.28);
-    c.fillStyle = kit.alt; c.fillRect(-p.r, -p.r * 0.2, p.r * 2, 3);
+    if (!ready(bi)) { c.fillStyle = paint(c, kit.band || kit.main, p.r * 2); c.fillRect(-p.r, -p.r * 0.42, p.r * 2, p.r * 0.28);
+      c.fillStyle = kit.alt; c.fillRect(-p.r, -p.r * 0.2, p.r * 2, 3); }
     // eyes follow the ball
     const ex = Math.max(-1, Math.min(1, (look.x - p.x) / 200)), ey = Math.max(-1, Math.min(1, (look.y - p.y) / 200));
     [-1, 1].forEach(k => { const x = p.dir * 10 + k * 11; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x, 4, 7, 8, 0, 0, 7); c.fill();
       c.fillStyle = '#111'; c.beginPath(); c.arc(x + ex * 3, 5 + ey * 3, 3.4, 0, 7); c.fill(); });
     c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 2.5; c.beginPath(); c.arc(p.dir * 10, 18, 7, 0.2, Math.PI - 0.2); c.stroke();
   }
+  // headband picture across the forehead
+  if (ready(bi)) { const w = p.r * 1.95, h = w * bi.naturalHeight / bi.naturalWidth * 0.8; c.drawImage(bi, -w / 2, -p.r * 0.55 - h / 2, w, h); }
   c.restore();
 }
 // draws a whole frame. names: [left, right], kits: [{main, alt, shoe, skin, hair}], imgs: [Image|null]
