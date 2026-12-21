@@ -1233,7 +1233,9 @@ function viewGames(_, u) {
   const extra = S.extraGames().filter(g => admin || g.aud === 'all');
   const extTile = g => `<a class="tile-m game" href="${esc(g.url)}" target="_blank" rel="noopener" data-act="ext-game" data-g="${esc(g.name)}" style="--c:${g.c || '#E08A00'}">
       ${g.img ? `<img class="gi" src="${g.img}" alt="" width="64" height="64">` : `<span class="ti">${svg(IC[g.icon || 'flag'])}</span>`}<span class="tl">${esc(g.name)}${g.aud === 'admin' ? ` <i class="test-b">${t('test_badge')}</i>` : ''}</span><small>${esc(typeof g.desc === 'object' ? (g.desc[lang] ?? g.desc.en) : (g.desc || ''))}</small></a>`;
-  return `<div class="sec-t">${t('iq_title')}</div><p class="muted small iq-hint">${t('iq_hint')}</p>
+  return `<div class="sec-t">${t('qz_title')}</div><section class="card qz-card"><p class="muted small">${t('qz_intro')}</p>
+      <div class="qz-btns"><button class="btn primary" data-act="qz-host">${t('qz_host')}</button><button class="btn" data-act="qz-join">${t('qz_join')}</button></div></section>
+    <div class="sec-t">${t('iq_title')}</div><p class="muted small iq-hint">${t('iq_hint')}</p>
     <div class="grid games">${IQ.map(g => `<button type="button" class="tile-m game iq" data-act="play" data-g="${g.id}" style="--c:${g.c}"><span class="ti">${svg(g.icon)}</span><span class="tl">${g.name}</span><small>${t('g_' + g.id.replace('-', '_'))}</small></button>`).join('')}</div>
     ${iqLeagueCard(u)}
     <div class="sec-t">${t('iq_mine')}</div>${iqCard(u.id, true)}
@@ -1664,6 +1666,31 @@ function exportCsv() {
 
 // ---------- game overlay ----------
 let gameO = null;
+// ---------- quiz (js/quiz.js): host on a TV/projector, everyone joins with a code ----------
+// club questions come from data every member sees anyway: season goals, results, table, player of the match, shirt numbers
+function quizClubData() {
+  const L = S.league() || STATIC_LEAGUE, us = L?.rows?.find(r => r[1] === L.us);
+  let scorers = S.seasonStats().map(r => ({ name: r.name, goals: r.goals }));
+  if (!scorers.length) scorers = S.players().map(p => ({ name: p.name, goals: S.playerStats(p.id).g }));
+  return { scorers, place: us ? +us[0] : null, motm: S.motmCounts(),
+    results: S.pastEvents().filter(e => e.type === 'match' && e.result && e.opponent).slice(0, 8).map(e => ({ opp: e.opponent, us: e.result.us, them: e.result.them })),
+    players: S.players().filter(p => p.num).map(p => ({ name: p.name, num: p.num })) };
+}
+const quizMe = u => ({ id: Math.random().toString(36).slice(2, 10), name: u.name });
+async function quizHost(u) {
+  const Q = await import('./quiz.js'), R = await import('./remote.js');
+  Q.host({ demo: S.isDemo(), token: S.isDemo() ? null : await R.token(), club: quizClubData(), bots: S.isDemo() ? S.players().filter(p => p.id !== u.id).slice(0, 5).map(p => p.name) : [] });
+}
+function quizJoin(u) {
+  sheet(`<h2>${t('qz_join')}</h2><label class="fld"><span>${t('qz_code')}</span><input id="qzc" inputmode="numeric" maxlength="7" class="code-in" placeholder="123 456" autocomplete="off"></label>
+    <p class="muted small" id="qze"></p><button class="btn primary block" id="qzgo">${t('qz_join')}</button>`, el => {
+    const inp = el.querySelector('#qzc'); inp.focus();
+    const go = async () => { const code = inp.value.replace(/\D/g, ''); if (code.length !== 6) { el.querySelector('#qze').textContent = t('qz_code_bad'); return; }
+      closeSheet(); const Q = await import('./quiz.js'), R = await import('./remote.js');
+      Q.join({ code, me: quizMe(u), demo: S.isDemo(), token: S.isDemo() ? null : await R.token() }); };
+    el.querySelector('#qzgo').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  });
+}
 function openGame(id) {
   const g = IQ.find(x => x.id === id); if (!g) return;
   closeGame(true);
@@ -1692,6 +1719,8 @@ document.addEventListener('click', ev => {
   switch (a) {
     case 'login': S.login(b.dataset.id); location.hash = '#/'; break;
     case 'play': S.logPlay(b.dataset.g); openGame(b.dataset.g); break;
+    case 'qz-host': S.logPlay('Quiz'); quizHost(S.me()); break;
+    case 'qz-join': S.logPlay('Quiz'); quizJoin(S.me()); break;
     case 'ext-game': S.logPlay(b.dataset.g); break; // the link itself opens the game
     case 'usage': usageSheet(b.dataset.g); break;
     case 'game-add': addGameSheet(); break;

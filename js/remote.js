@@ -9,6 +9,8 @@ const saveSession = s => { session = s; try { s ? localStorage.setItem(SKEY, JSO
 
 export const configured = () => !!(SUPABASE_URL && SUPABASE_KEY);
 export const userId = () => session?.user?.id || null;
+// a fresh access token for the live channel (quiz), or null when signed out
+export async function token() { if (!session) return null; try { await fresh(); } catch (e) { return null; } return session?.access_token || null; }
 
 async function call(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
   const h = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...headers };

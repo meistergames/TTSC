@@ -750,3 +750,65 @@ body.playing .toast { z-index: 50; }
 .dk-stage { position: relative; } .dk-fit { position: absolute; left: 50%; top: 50%; transform-origin: center; }
 .dk-btns svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .dk-btns { position: static; }
+
+/* ---------- quiz (js/quiz.js) ---------- */
+.qz-card .qz-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.qz { position: fixed; inset: 0; z-index: 90; background: radial-gradient(120% 80% at 50% 0%, #2a0a12 0%, #0B0B0E 60%); color: #fff; display: flex; flex-direction: column; overflow: auto; font-family: inherit; }
+.qz-top { display: flex; align-items: center; gap: 12px; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); font-size: 15px; }
+.qz-top b { font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: .06em; font-size: 20px; color: var(--accent, #C8102E); }
+.qz-top span { opacity: .75; flex: 1; }
+.qz-x { margin-left: auto; background: rgba(255,255,255,.1); border: 0; color: #fff; width: 38px; height: 38px; border-radius: 50%; font-size: 22px; cursor: pointer; }
+.qz-body { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 8px 18px 24px; max-width: 1100px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.qz-center { align-items: center; justify-content: center; text-align: center; }
+.qz-muted { opacity: .7; margin: 0; }
+.qz-lbl { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin-top: 6px; }
+.qz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.qz-chip { border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 15px; cursor: pointer; }
+.qz-chip.on { background: var(--accent, #C8102E); border-color: transparent; }
+.qz-err { color: #ff8a8a; min-height: 1.2em; margin: 0; }
+.qz-big { background: var(--accent, #C8102E); color: #fff; border: 0; border-radius: 14px; padding: 16px 22px; font-size: 19px; font-weight: 700; cursor: pointer; margin-top: auto; }
+.qz-code { font-family: 'Barlow Condensed', sans-serif; font-size: clamp(64px, 16vw, 150px); font-weight: 800; letter-spacing: .06em; text-align: center; line-height: 1; padding: 10px 0; }
+.qz-names { display: flex; flex-wrap: wrap; gap: 8px; }
+.qz-names span { background: rgba(255,255,255,.1); padding: 8px 14px; border-radius: 10px; font-weight: 600; animation: qzpop .3s ease; }
+@keyframes qzpop { from { transform: scale(.6); opacity: 0; } }
+.qz-qt { font-size: clamp(22px, 4.4vw, 46px); line-height: 1.2; text-align: center; margin: 6px 0; }
+.qz-qt.sm { font-size: clamp(18px, 3vw, 30px); }
+.qz-mid { display: flex; justify-content: space-between; align-items: center; opacity: .9; }
+.qz-clock { font-family: 'Barlow Condensed', sans-serif; font-size: 34px; font-weight: 800; min-width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.12); display: inline-grid; place-items: center; }
+.qz-pq .qz-clock { font-size: 22px; min-width: 42px; height: 42px; }
+.qz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+.qz-a { background: var(--c); color: #fff; border: 0; border-radius: 12px; padding: 18px 14px; min-height: 84px; display: flex; align-items: center; gap: 12px; font-size: clamp(16px, 2.4vw, 26px); font-weight: 700; text-align: left; box-shadow: inset 0 -5px 0 rgba(0,0,0,.25); }
+.qz-a svg { width: 30px; height: 30px; flex: none; }
+.qz-grid .qz-a { width: 100%; box-sizing: border-box; }
+.qz-grid.qz-ph .qz-a { min-height: 120px; cursor: pointer; }
+.qz-pq .qz-qt.sm { font-size: 22px; }
+.qz-grid.qz-ph .qz-a:active { transform: scale(.97); }
+.qz-a.picked { max-width: 420px; width: 100%; }
+.qz-a.picked.sm { min-height: 60px; font-size: 17px; }
+.qz-skip { position: absolute; right: 18px; bottom: 18px; background: rgba(255,255,255,.12); border: 0; color: #fff; width: 44px; height: 44px; border-radius: 50%; font-size: 24px; cursor: pointer; }
+.qz-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end; height: 220px; }
+.qz-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+.qz-bar i { display: block; width: 70%; background: var(--c); border-radius: 8px 8px 0 0; min-height: 6px; }
+.qz-bar span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; text-align: center; }
+.qz-bar span svg { width: 16px; height: 16px; flex: none; }
+.qz-bar.no { opacity: .35; }
+.qz-bar.ok span::after { content: '✓'; color: #6BE36B; font-weight: 800; }
+.qz-board { list-style: none; counter-reset: r; padding: 0; margin: 0; width: 100%; max-width: 560px; align-self: center; }
+.qz-board[start="4"] { counter-reset: r 3; }
+.qz-board li { counter-increment: r; display: flex; gap: 12px; padding: 10px 14px; background: rgba(255,255,255,.07); border-radius: 10px; margin-bottom: 6px; font-weight: 600; }
+.qz-board li::before { content: counter(r); opacity: .6; min-width: 1.4em; }
+.qz-board li span { flex: 1; text-align: left; }
+.qz-podium { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: end; max-width: 640px; width: 100%; align-self: center; }
+.qz-pod { background: rgba(255,255,255,.1); border-radius: 12px 12px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 12px 6px; gap: 4px; text-align: center; }
+.qz-pod.p1 { height: 220px; background: linear-gradient(#F2C14E, #b8861b); color: #1a1200; }
+.qz-pod.p2 { height: 170px; background: linear-gradient(#d9d9de, #8d8d96); color: #111; }
+.qz-pod.p3 { height: 130px; background: linear-gradient(#d98c4e, #8a4f1f); }
+.qz-pod span { font-weight: 700; } .qz-pod i { font-style: normal; font-family: 'Barlow Condensed', sans-serif; font-size: 40px; font-weight: 800; }
+.qz-ok-ic { font-size: 64px; line-height: 1; }
+.qz-res.ok { background: rgba(38,137,12,.18); border-radius: 20px; }
+.qz-res.no { background: rgba(226,27,60,.14); border-radius: 20px; }
+.qz-gain { font-family: 'Barlow Condensed', sans-serif; font-size: 48px; font-weight: 800; margin: 0; }
+.qz-spin { width: 44px; height: 44px; border: 4px solid rgba(255,255,255,.2); border-top-color: #fff; border-radius: 50%; animation: qzspin 1s linear infinite; }
+@keyframes qzspin { to { transform: rotate(360deg); } }
+@media (max-width: 560px) { .qz-bars { height: 160px; } .qz-bar span { font-size: 12px; } .qz-a { min-height: 70px; padding: 14px 10px; } }
+.qz-end h2 { text-align: center; margin: 0; }
