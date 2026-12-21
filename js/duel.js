@@ -119,6 +119,8 @@ async function shrink(file) {
   cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
   return new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
 }
+// the following camera for upright phones is switched off: the whole pitch is always shown (owner's choice)
+const CAMERA = false;
 let cur = null;
 export function open(u) {
   cur?.close();
@@ -228,7 +230,7 @@ export function open(u) {
     const off = document.createElement('canvas'), oc = off.getContext('2d');
     let view = { cam: false }, camX = 500;
     const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1);
-      if (innerHeight <= innerWidth * 1.1) { const k = Math.min(innerWidth / 1000, innerHeight / 560);
+      if (!CAMERA || innerHeight <= innerWidth * 1.1) { const k = Math.min(innerWidth / 1000, innerHeight / 560);
         cv.style.width = 1000 * k + 'px'; cv.style.height = 560 * k + 'px'; cv.width = Math.round(1000 * k * dpr); cv.height = Math.round(560 * k * dpr); view = { cam: false }; return; }
       // show 680 of the 1000 units across (both players stay in view) and the lower 440 (pitch + front stands)
       const cssW = innerWidth, cssH = Math.round(innerWidth * 440 / 680);
