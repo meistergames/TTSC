@@ -230,9 +230,10 @@ export function open(u) {
     const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1);
       if (innerHeight <= innerWidth * 1.1) { const k = Math.min(innerWidth / 1000, innerHeight / 560);
         cv.style.width = 1000 * k + 'px'; cv.style.height = 560 * k + 'px'; cv.width = Math.round(1000 * k * dpr); cv.height = Math.round(560 * k * dpr); view = { cam: false }; return; }
-      const cssW = innerWidth, cssH = Math.max(280, Math.min(innerHeight - 250, innerWidth * 0.95));
+      // show 680 of the 1000 units across (both players stay in view) and the lower 440 (pitch + front stands)
+      const cssW = innerWidth, cssH = Math.round(innerWidth * 440 / 680);
       cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px'; cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
-      const sc = Math.max(cv.width / 600, cv.height / 440); off.width = Math.ceil(1000 * sc); off.height = Math.ceil(560 * sc);
+      const sc = cv.width / 680; off.width = Math.ceil(1000 * sc); off.height = Math.ceil(560 * sc);
       view = { cam: true, sc, vw: cv.width / sc, vh: cv.height / sc }; };
     fit(); addEventListener('resize', fit);
     el.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
@@ -272,7 +273,7 @@ export function open(u) {
         cd -= dt;
         const n = Math.ceil(cd - 1);
         if (n !== lastN) { lastN = n; sound(n > 0 ? 'beep' : 'whistle'); }
-        paint(dt, () => countdown(c, n > 0 ? String(n) : t('du_go'), upright() ? t('du_turn') : ''));
+        paint(dt, () => countdown(c, n > 0 ? String(n) : t('du_go'), ''));
         st.raf = requestAnimationFrame(frame); return;
       }
       acc += dt;
