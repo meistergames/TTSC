@@ -85,8 +85,8 @@ export function reload() {
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
     R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
-    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'), qNew('avatars', 'select=*'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides, avatars]) => {
+    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'), qNew('avatars', 'select=*'), qNew('album', 'select=*&order=day.desc,created_at.desc'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides, avatars, album]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -110,10 +110,11 @@ export function reload() {
     n.iqBoard = { now: board(iqNow), last: board(iqLast) };
     n.tips = tips.map(x => ({ eid: x.event_id, uid: x.user_id, name: x.name || '', us: x.us, them: x.them, joker: x.joker }));
     n.bonusQ = bonusQ.map(q => ({ id: q.id, q: q.question, choices: q.choices, points: q.points, closes: q.closes, answer: q.answer }));
-    n.stories = stories.map(x => ({ id: x.id, uid: x.user_id, name: x.name, path: x.path, caption: x.caption || '', at: x.created_at, until: x.expires_at }));
+    n.stories = stories.map(x => ({ id: x.id, uid: x.user_id, name: x.name, path: x.path, caption: x.caption || '', at: x.created_at, until: x.expires_at, club: !!x.club }));
     n.storyViews = sViews.map(x => ({ sid: x.story_id, uid: x.user_id, name: x.name, at: x.at }));
     n.storyReacts = sReacts.map(x => ({ sid: x.story_id, uid: x.user_id, name: x.name, emoji: x.emoji }));
     n.storyReports = sReports.map(x => ({ sid: x.story_id, uid: x.user_id }));
+    n.album = album.map(a => ({ id: a.id, path: a.path, caption: a.caption || '', day: a.day, by: a.by }));
     n.avatars = Object.fromEntries(avatars.map(a => [a.user_id, a.path]));
     n.slides = slides.map(x => ({ id: x.id, title: x.title, sub: x.sub || '', link: x.link || '', path: x.path || null, until: x.until }));
     n.badges = badges.map(b => ({ uid: b.user_id, key: b.key, at: b.at }));
@@ -167,11 +168,11 @@ export const isTeam = u => !!u && TEAM.includes(u.role);
 
 // Who may open which module. The same rules are enforced on the server (supabase/schema.sql).
 const PERMS = {
-  cal: ROLES, msg: TEAM, stats: ROLES, games: ROLES, club: ROLES, tips: ROLES, share: ROLES,
+  cal: ROLES, msg: TEAM, stats: ROLES, games: ROLES, club: ROLES, tips: ROLES, share: ROLES, album: ROLES,
   players: ['coach', 'board', 'admin'], members: ['board', 'admin'], building: ['board', 'admin'],
 };
 // tasks: everyone who plays, the coaches and the admin
-export const can = (u, mod) => !!u && (mod === 'tasks' ? isPlaying(u) || u.role === 'coach' || u.role === 'admin' : (PERMS[mod] || []).includes(u.role));
+export const can = (u, mod) => !!u && (mod === 'tasks' ? isPlaying(u) || u.role === 'coach' || u.role === 'admin' : mod === 'deck' ? canClub(u) : (PERMS[mod] || []).includes(u.role));
 // chat channels: the team chat is for everyone, the board chat only for the board
 export const channels = u => isBoard(u) ? ['team', 'board'] : ['team'];
 // private notes (coach <-> player) are never visible to the board
@@ -416,7 +417,7 @@ export const storySeen = id => (db.storyViews || []).some(v => v.sid === id && v
 // one entry per person: mine first, then people with unseen stories, newest first
 export function storyGroups() {
   const by = {};
-  liveStories().sort((a, b) => a.at.localeCompare(b.at)).forEach(s => (by[s.uid] ||= { uid: s.uid, name: s.name, list: [] }).list.push(s));
+  liveStories().sort((a, b) => a.at.localeCompare(b.at)).forEach(s => { const k = s.club ? 'club' : s.uid; (by[k] ||= { uid: k, name: s.club ? 'club' : s.name, club: !!s.club, list: [] }).list.push(s); });
   const me_ = db.session.userId;
   return Object.values(by).map(g => ({ ...g, unseen: g.list.some(s => !storySeen(s.id)), last: g.list[g.list.length - 1].at }))
     .sort((a, b) => (b.uid === me_) - (a.uid === me_) || b.unseen - a.unseen || b.last.localeCompare(a.last));
@@ -431,17 +432,18 @@ export async function storyUrl(s) {
   Object.entries(got).forEach(([p, url]) => { urls[p] = { url, until: Date.now() + 50 * 60e3 }; });
   return urls[s.path]?.url || null;
 }
-export async function postStory(blob, caption) {
+export async function postStory(blob, caption, club = false) {
   const u = me(); if (!u) return false;
   const id = crypto.randomUUID(), at = new Date().toISOString(), until = new Date(Date.now() + 24 * 3600e3).toISOString();
   if (mode === 'demo') {
     const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
-    (db.stories ||= []).push({ id, uid: u.id, name: u.name, path: null, data, caption, at, until }); persist(); return true;
+    (db.stories ||= []).push({ id, uid: u.id, name: u.name, path: null, data, caption, at, until, club }); if (club) await addAlbum(blob, caption); persist(); return true;
   }
   const path = `${u.id}/${crypto.randomUUID()}.jpg`;
   await R.upload(path, blob);
-  await R.insert('stories', { id, path, caption: caption || null });
-  (db.stories ||= []).push({ id, uid: u.id, name: u.name, path, caption, at, until }); persist();
+  await R.insert('stories', { id, path, caption: caption || null, club });
+  (db.stories ||= []).push({ id, uid: u.id, name: u.name, path, caption, at, until, club }); persist();
+  if (club) await addAlbum(blob, caption).catch(() => {});
   return true;
 }
 export function markStorySeen(id) {
@@ -517,6 +519,36 @@ export function removeAvatar() {
   const u = me(), old = (db.avatars || {})[u?.id]; if (!old) return;
   delete db.avatars[u.id]; persist();
   W(async () => { await R.remove('avatars', 'user_id=eq.' + u.id); if (!old.startsWith('data:')) await R.removeFiles([old]); });
+}
+
+// ---------- club account (who may post as the club) and the club album ----------
+export const clubPosters = () => { try { return JSON.parse((db.config || {}).club_posters || '[]'); } catch (e) { return []; } };
+export const canClub = u => !!u && (isAdmin(u) || clubPosters().includes(u.id));
+export function setClubPosters(ids) {
+  const value = JSON.stringify(ids); (db.config ||= {}).club_posters = value; persist();
+  W(() => R.upsert('app_config', [{ key: 'club_posters', value }], 'key'));
+}
+export const album = (from = '0000', to = '9999') => (db.album || []).filter(a => a.day >= from && a.day <= to);
+export async function albumUrl(a) {
+  if (a.data) return a.data;
+  const c = urls[a.path]; if (c && c.until > Date.now()) return c.url;
+  const want = (db.album || []).map(x => x.path).filter(p => p && !(urls[p]?.until > Date.now())).slice(0, 200);
+  const got = await R.signUrls(want.length ? want : [a.path]).catch(() => ({}));
+  Object.entries(got).forEach(([p, url]) => { urls[p] = { url, until: Date.now() + 50 * 60e3 }; });
+  return urls[a.path]?.url || null;
+}
+export async function addAlbum(blob, caption = '', day = TODAY()) {
+  const u = me(), id = crypto.randomUUID();
+  if (mode === 'demo') { const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+    (db.album ||= []).unshift({ id, path: null, data, caption, day, by: u.id }); persist(); return; }
+  const path = `${u.id}/album-${crypto.randomUUID()}.jpg`;
+  await R.upload(path, blob); await R.insert('album', { id, path, caption: caption || null, day });
+  (db.album ||= []).unshift({ id, path, caption, day, by: u.id }); persist();
+}
+export function deleteAlbum(id) {
+  const a = (db.album || []).find(x => x.id === id); if (!a) return;
+  db.album = db.album.filter(x => x.id !== id); persist();
+  W(async () => { if (a.path) await R.removeFiles([a.path]); await R.remove('album', 'id=eq.' + id); });
 }
 
 // ---------- home slides by the admin ----------

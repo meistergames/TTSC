@@ -337,6 +337,12 @@ export function drawLayers(canvas, layers, sel = -1) {
 export const toJpeg = canvas => new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
 
 // share to Instagram/WhatsApp through the phone's share sheet, or download
+// any file (presentation, PDF): the phone's share sheet, or a download
+export async function shareBlob(blob, name, type) {
+  const file = new File([blob], name, { type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'cancel'; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return 'downloaded';
+}
 export async function shareCanvas(canvas, name) {
   const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
   const file = new File([blob], name, { type: 'image/png' });

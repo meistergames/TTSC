@@ -296,7 +296,7 @@ drop policy if exists config_read on public.app_config;
 create policy config_read on public.app_config for select using (auth.uid() is not null);
 -- the admin keeps the list of his own added games (links he tests first, then opens to everyone)
 drop policy if exists config_admin_games on public.app_config;
-create policy config_admin_games on public.app_config for all using (public.is_admin() and key in ('extra_games', 'awards')) with check (public.is_admin() and key in ('extra_games', 'awards'));
+create policy config_admin_games on public.app_config for all using (public.is_admin() and key in ('extra_games', 'awards', 'club_posters')) with check (public.is_admin() and key in ('extra_games', 'awards', 'club_posters'));
 
 -- which game was opened by whom and when (any game); only the admin and the person see it
 create table if not exists public.game_plays (
@@ -466,6 +466,10 @@ create table if not exists public.story_reports (
   at timestamptz not null default now(),
   primary key (story_id, user_id)
 );
+-- club stories (see 'club account and club album' below)
+create or replace function public.can_post_club() returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_admin() or exists (select 1 from app_config c where c.key = 'club_posters' and c.value::jsonb ? auth.uid()::text) $$;
+alter table public.stories add column if not exists club boolean not null default false;
 alter table public.stories enable row level security;
 alter table public.story_views enable row level security;
 alter table public.story_reactions enable row level security;
@@ -484,7 +488,7 @@ create or replace function public.story_owner(sid uuid) returns uuid language sq
 drop policy if exists stories_read on public.stories;
 create policy stories_read on public.stories for select using (public.is_club() and expires_at > now());
 drop policy if exists stories_add on public.stories;
-create policy stories_add on public.stories for insert with check (public.is_club() and split_part(path, '/', 1) = auth.uid()::text);
+create policy stories_add on public.stories for insert with check (public.is_club() and split_part(path, '/', 1) = auth.uid()::text and (not club or public.can_post_club()));
 drop policy if exists stories_delete on public.stories;
 create policy stories_delete on public.stories for delete using (user_id = auth.uid() or public.is_admin());
 -- views and reactions: the author sees them for his story, everyone sees his own
@@ -529,6 +533,26 @@ create policy avatars_read on public.avatars for select using (public.is_club())
 drop policy if exists avatars_own on public.avatars;
 create policy avatars_own on public.avatars for all using (user_id = auth.uid() or public.is_admin())
   with check (user_id = auth.uid() and public.is_club() and split_part(path, '/', 1) = auth.uid()::text);
+
+-- ---------- club account and club album ----------
+-- The admin and the people he names (app_config 'club_posters' = JSON list of user ids) post as the club:
+-- club stories show the crest and the club's name, and every club story is also kept in the club album
+-- (no 24-hour limit). The album feeds the presentation maker. Only club members see it.
+create table if not exists public.album (
+  id uuid primary key default gen_random_uuid(),
+  path text not null check (path ~ '^[0-9a-f-]{36}/album-[0-9a-f-]{36}\.jpg$'),
+  caption text check (length(caption) <= 200),
+  day date not null default current_date,
+  by uuid default auth.uid() references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.album enable row level security;
+drop policy if exists album_read on public.album;
+create policy album_read on public.album for select using (public.is_club());
+drop policy if exists album_add on public.album;
+create policy album_add on public.album for insert with check (public.can_post_club() and split_part(path, '/', 1) = auth.uid()::text);
+drop policy if exists album_delete on public.album;
+create policy album_delete on public.album for delete using (public.is_admin() or by = auth.uid());
 
 -- ---------- home slides (the admin's own: fanshop, press, news) ----------
 -- Shown in the sliding part of the home screen next to the app's own slides. The picture is in the private

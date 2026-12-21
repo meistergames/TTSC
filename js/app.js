@@ -1,4 +1,5 @@
 import { CLUB } from './club.js';
+import * as DK from './deck.js';
 import { t, T, setLang, getLang, locale, LANGS, TAGS, FB_TAGS, REASONS } from './i18n.js';
 import * as S from './store.js';
 
@@ -48,12 +49,14 @@ const ICONS = {
   building: 'M3 21h18M5 21V10l7-6 7 6v11M10 21v-6h4v6',
   tasks: 'M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M8.5 12l2 2 4-4M8.5 17.5h7',
   tips: 'M4 6h16v12H4zM12 6v12M4 12h3M17 12h3M9.5 9.5l1 1M14.5 13.5l-1 1M8 3v3M16 3v3',
+  album: 'M3 7h4l2-2h6l2 2h4v12H3zM12 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  deck: 'M3 4h18v12H3zM12 16v4M8 20h8M7 12l3-3 2 2 4-4',
   share: 'M4 5h16v14H4zM4 15l4.5-4.5 3.5 3.5 2.5-2.5L20 17M15.5 8.5h.01',
   club: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 7l1.2 2.5 2.8.3-2 1.9.5 2.8L12 13.2 9.5 14.5l.5-2.8-2-1.9 2.8-.3z',
 };
 const MODS = [
-  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'tasks', c: '#C8102E' }, { k: 'stats', c: '#16834A' }, { k: 'tips', c: '#C8102E' }, { k: 'share', c: '#7E0718' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
-  { k: 'players', c: '#17181C', staff: true }, { k: 'members', c: '#6A3FB5', staff: true }, { k: 'building', c: '#8A5A2B', staff: true },
+  { k: 'cal', c: '#C8102E' }, { k: 'msg', c: '#1F6FEB' }, { k: 'tasks', c: '#C8102E' }, { k: 'stats', c: '#16834A' }, { k: 'tips', c: '#C8102E' }, { k: 'share', c: '#7E0718' }, { k: 'album', c: '#B8861B' }, { k: 'games', c: '#E08A00' }, { k: 'club', c: '#9E0B23' },
+  { k: 'deck', c: '#C8102E', staff: true }, { k: 'players', c: '#17181C', staff: true }, { k: 'members', c: '#6A3FB5', staff: true }, { k: 'building', c: '#8A5A2B', staff: true },
 ];
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 // Small line icons used inside text and buttons (instead of emoji, so every phone shows the same thing).
@@ -135,8 +138,8 @@ function badges(u) {
 }
 
 // ---------- router ----------
-const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx, story: viewStory, 'story-new': viewStoryNew, slides: viewSlides };
-const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips', share: 'share', gfx: 'share' };
+const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx, story: viewStory, 'story-new': viewStoryNew, slides: viewSlides, album: viewAlbum, deck: viewDeck };
+const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips', share: 'share', gfx: 'share', album: 'album', deck: 'deck' };
 // The back arrow goes one level up, not to the previous screen: a match → calendar,
 // a player → player tracking (staff) or player stats, any module (and its tabs) → home.
 function parentOf({ r }, u) {
@@ -693,9 +696,10 @@ async function drawGfx(g, u) {
 
 // ---------- stories: club only, 24 hours ----------
 const firstName = n => esc((n || '').split(' ')[0]);
+const clubAv = (cls = '') => `<span class="av club-av ${cls}"><img src="${CLUB.crest}" alt=""></span>`;
 function storyRow(u) {
   const gs = S.storyGroups(), circle = g => { const p = S.user(g.uid) || { name: g.name, role: 'member' }, open = g.list.find(s => !S.storySeen(s.id)) || g.list[0];
-    return `<a class="st-c ${g.unseen ? 'new' : ''}" href="#/story/${open.id}"><span class="st-av">${avatar(p)}</span><small>${g.uid === u.id ? t('story_mine') : firstName(g.name)}</small></a>`; };
+    return `<a class="st-c ${g.unseen ? 'new' : ''}" href="#/story/${open.id}"><span class="st-av">${g.club ? clubAv() : avatar(p)}</span><small>${g.club ? esc(CLUB.short) : g.uid === u.id ? t('story_mine') : firstName(g.name)}</small></a>`; };
   return `<div class="st-row"><a class="st-c add" href="#/story-new"><span class="st-av">${avatar(u)}<i>+</i></span><small>${t('story_add')}</small></a>${gs.map(circle).join('')}</div>`;
 }
 const ago = iso => { const m = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); return m < 60 ? t('story_min', { n: m }) : t('story_h', { n: Math.round(m / 60) }); };
@@ -704,7 +708,7 @@ let stTimer = null, stStart = 0, stOrder = [];
 const STORY_MS = 6000;
 function viewStory(id, u) {
   const s = S.story(id); if (!s) { setTimeout(() => { location.hash = '#/'; }); return ''; }
-  const g = S.storyGroups().find(x => x.uid === s.uid), list = g ? g.list : [s], i = list.findIndex(x => x.id === id), own = s.uid === u.id;
+  const g = S.storyGroups().find(x => x.uid === (s.club ? 'club' : s.uid)), list = g ? g.list : [s], i = list.findIndex(x => x.id === id), own = s.uid === u.id;
   const reacts = S.storyReactions(id), sum = S.STORY_EMOJI.map(e => [e, reacts.filter(r => r.emoji === e).length]).filter(x => x[1]);
   const foot = own
     ? `<button class="st-btn" data-act="story-viewers" data-id="${id}">👁 ${S.storyViewers(id).length}${sum.length ? ' · ' + sum.map(([e, n]) => e + n).join(' ') : ''}</button><button class="st-btn" data-act="story-del" data-id="${id}">${ic('x')}</button>`
@@ -714,7 +718,7 @@ function viewStory(id, u) {
   setTimeout(() => storyOpen(s));
   return `<div class="story-view" data-keep data-id="${id}">
     <div class="st-bars">${list.map((x, j) => `<i class="${j < i ? 'done' : ''}"><b ${j === i ? 'id="st-bar"' : ''}></b></i>`).join('')}</div>
-    <div class="st-top">${avatar(S.user(s.uid) || { name: s.name, role: 'member' }, 'sm')}<b>${esc(s.name)}</b><small>${ago(s.at)}</small><button class="st-x" data-act="story-close" aria-label="${t('close')}">×</button></div>
+    <div class="st-top">${s.club ? clubAv('sm') : avatar(S.user(s.uid) || { name: s.name, role: 'member' }, 'sm')}<b>${esc(s.club ? CLUB.name : s.name)}</b><small>${ago(s.at)}</small><button class="st-x" data-act="story-close" aria-label="${t('close')}">×</button></div>
     <div class="st-stage"><img id="st-img" alt="${esc(s.caption)}"><canvas id="st-cv" hidden></canvas><div class="st-load">…</div></div>
     <button class="st-tap l" data-act="story-prev" aria-label="‹"></button><button class="st-tap r" data-act="story-next" aria-label="›"></button>
     <div class="st-foot">${foot}</div></div>`;
@@ -736,7 +740,7 @@ function storyStep(d) {
   clearTimeout(stTimer);
   const id = $('.story-view')?.dataset.id; if (!id) return;
   const all = S.storyGroups(), gs = [...stOrder.map(uid => all.find(g => g.uid === uid)).filter(Boolean), ...all.filter(g => !stOrder.includes(g.uid))];
-  const s = S.story(id), gi = gs.findIndex(g => g.uid === s?.uid);
+  const s = S.story(id), gi = gs.findIndex(g => g.uid === (s?.club ? 'club' : s?.uid));
   if (gi < 0) { location.hash = '#/'; return; }
   const list = gs[gi].list, i = list.findIndex(x => x.id === id);
   let next = list[i + d];
@@ -762,6 +766,7 @@ function viewStoryNew(_, u) {
     <div class="seg se-tabs" id="se-tabs">${['photo', 'filter', 'text', 'sticker'].map(k => `<button data-v="${k}" class="${stNew.tab === k ? 'on' : ''}">${t('se_' + k)}</button>`).join('')}</div>
     <div id="se-panel" class="se-panel"></div>
     <div id="se-sel" class="se-panel"></div>
+    ${S.canClub(u) ? `<label class="chip club-toggle"><input type="checkbox" id="sclub" ${stNew.club ? 'checked' : ''}> ${clubAv('sm')} ${t('story_as_club', { c: esc(CLUB.name) })}</label>` : ''}
     <button class="btn primary block" id="spost" ${stNew.src ? '' : 'disabled'}>${ic('share')} ${t('story_post')}</button>
     <p class="small muted">${t('story_rules')}</p>${jumpShare('spost')}</div>`;
 }
@@ -849,11 +854,102 @@ async function storyEditor(u) {
   $('#spost').onclick = async () => {
     const b = $('#spost'); b.disabled = true; b.textContent = '…';
     draw(-1);
-    try { await S.postStory(await G.toJpeg(cv), [stNew.caption, ...stNew.layers.filter(l => l.t === 'text').map(l => l.v)].join(' ').trim().slice(0, 200));
+    try { await S.postStory(await G.toJpeg(cv), [stNew.caption, ...stNew.layers.filter(l => l.t === 'text').map(l => l.v)].join(' ').trim().slice(0, 200), !!$('#sclub')?.checked);
       Object.assign(stNew, { src: null, photo: null, caption: '', zoom: 1, ox: 0, oy: 0, filter: 'none', bright: 0, contrast: 0, layers: [], sel: -1, tab: 'photo' }); toast(t('story_posted')); location.hash = '#/'; }
     catch (e) { draw(); b.disabled = false; b.innerHTML = `${ic('share')} ${t('story_post')}`; toast(t('story_fail')); }
   };
   panel(); selPanel(); draw();
+}
+
+// ---------- club album: photos kept for good (club stories land here too); feeds the presentations ----------
+function viewAlbum(_, u) {
+  const can = S.canClub(u), list = S.album(), months = {};
+  list.forEach(a => (months[a.day.slice(0, 7)] ||= []).push(a));
+  setTimeout(() => {
+    document.querySelectorAll('img[data-album]').forEach(async img => { const a = list.find(x => x.id === img.dataset.album); const url = a && await S.albumUrl(a); if (url) img.src = url; });
+    const f = $('#alf'); if (f) f.onchange = async ev => { const files = [...ev.target.files].slice(0, 20); if (!files.length) return; toast(t('album_uploading', { n: files.length }));
+      for (const file of files) { try { await S.addAlbum(await photoJpeg(file, 1600), '', $('#ald')?.value || S.TODAY()); } catch (e) { toast(t('story_fail')); break; } }
+      toast(t('album_added', { n: files.length })); render(); };
+  });
+  const mName = m => new Date(m + '-15').toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+  return `<p class="small muted">${t('album_hint')}</p>
+    ${can ? `<div class="al-add"><label class="btn primary"><input type="file" accept="image/*" multiple id="alf" hidden>${ic('img')} ${t('album_upload')}</label><label class="fld"><span>${t('album_day')}</span><input type="date" id="ald" value="${S.TODAY()}"></label></div>` : ''}
+    ${list.length ? Object.entries(months).map(([m, arr]) => `<div class="sec-t">${mName(m)}</div><div class="al-grid">${arr.map(a => `<button class="al-ph" data-act="al-open" data-id="${a.id}"><img data-album="${a.id}" alt="${esc(a.caption)}"></button>`).join('')}</div>`).join('')
+      : `<div class="card empty">${t('album_empty')}</div>`}
+    ${S.isAdmin(u) ? clubPostersCard() : ''}`;
+}
+// a photo file as a JPEG of at most max px on the long side
+function photoJpeg(file, max) {
+  return new Promise((ok, no) => { const i = new Image(); i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas');
+    c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); c.toBlob(b => b ? ok(b) : no(), 'image/jpeg', 0.85); }; i.onerror = no; i.src = URL.createObjectURL(file); });
+}
+function albumSheet(id, u) {
+  const a = S.album().find(x => x.id === id); if (!a) return;
+  sheet(`<img class="al-big" id="alb" alt=""><p class="small muted">${fmtDate(a.day)}${a.caption ? ' · ' + esc(a.caption) : ''}</p>
+    <div class="sheet-btns">${S.isAdmin(u) || a.by === u.id ? `<button class="btn danger-ghost" data-act="al-del" data-id="${a.id}">${ic('x')} ${t('album_delete')}</button>` : ''}<button class="btn" data-act="close-sheet">${t('close')}</button></div>`);
+  S.albumUrl(a).then(url => { const im = $('#alb'); if (im && url) im.src = url; });
+}
+// admin: who may post as the club and make presentations
+function clubPostersCard() {
+  const on = new Set(S.clubPosters()), people = S.users().filter(x => S.ROLES.includes(x.role) && x.role !== 'admin').sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="sec-t">${t('club_posters')}</div><p class="small muted">${t('club_posters_hint', { c: esc(CLUB.name) })}</p>
+    <section class="card list">${people.map(x => `<label class="row"><span class="grow">${esc(x.name)}<small>${t('role_' + x.role)}</small></span><input type="checkbox" data-act="cp-toggle" data-id="${x.id}" ${on.has(x.id) ? 'checked' : ''}></label>`).join('')}</section>`;
+}
+
+// ---------- presentations: season review, Christmas party … from a date range ----------
+const dk = { from: null, to: null, title: '', closing: '', off: new Set(), deck: null, i: 0 };
+function viewDeck(_, u) {
+  if (!S.canClub(u)) return `<div class="card empty locked">${ic('lock')} ${t('no_access')}</div>`;
+  const today = S.TODAY(), dec = today.slice(5, 7) === '12';
+  dk.from ||= S.awardSeason(); dk.to ||= today;
+  dk.title ||= dec ? `Weihnachtsfeier ${today.slice(0, 4)}` : `Saisonrückblick ${S.awardSeason().slice(0, 4)}/${+S.awardSeason().slice(2, 4) + 1}`;
+  dk.closing ||= dec ? 'Frohe Weihnachten und danke für alles!' : 'Danke an alle Spieler, Trainer, Helfer und Sponsoren!';
+  const D = buildDeckNow();
+  const kinds = [...new Set(D.slides.map(x => x.k)), ...[...dk.off]].filter((k, i, a) => a.indexOf(k) === i);
+  setTimeout(async () => {
+    const box = $('#dk-prev'); if (!box) return; const M = DK;
+    box.innerHTML = dk.deck.slides.map((x, i) => `<button class="dk-thumb" data-act="dk-play" data-i="${i}"><div class="dk-scale">${M.slideHtml(x)}</div></button>`).join(''); M.fillPhotos(box);
+    ['#dkt', '#dkc', '#dkf', '#dkto'].forEach(id => { const e = $(id); if (e) e.onchange = () => { dk.title = $('#dkt').value; dk.closing = $('#dkc').value; dk.from = $('#dkf').value; dk.to = $('#dkto').value; render(); }; });
+  });
+  return `<p class="small muted">${t('deck_hint')}</p>
+    <section class="card dk-form"><label class="fld"><span>${t('deck_title')}</span><input id="dkt" maxlength="60" value="${esc(dk.title)}"></label>
+      <div class="two"><label class="fld"><span>${t('deck_from')}</span><input type="date" id="dkf" value="${dk.from}"></label><label class="fld"><span>${t('deck_to')}</span><input type="date" id="dkto" value="${dk.to}"></label></div>
+      <label class="fld"><span>${t('deck_closing')}</span><input id="dkc" maxlength="120" value="${esc(dk.closing)}"></label></section>
+    <div class="sec-t">${t('deck_slides', { n: D.slides.length })}</div>
+    <div class="chips dk-kinds">${DK.KINDS.filter(k => kinds.includes(k) || k === 'photos').map(k => `<button class="chip ${dk.off.has(k) ? '' : 'on'}" data-act="dk-kind" data-v="${k}">${t('dk_' + k)}${k === 'photos' ? ` (${D.data.photos.length})` : ''}</button>`).join('')}</div>
+    <div class="dk-prev" id="dk-prev"></div>
+    <div class="dk-btns"><button class="btn primary" data-act="dk-play" data-i="0">${svg(ICONS.deck)} ${t('deck_play')}</button>
+      <button class="btn" data-act="dk-pdf">${ic('print')} PDF</button><button class="btn" data-act="dk-pptx">${ic('down')} PowerPoint</button></div>`;
+}
+function buildDeckNow() { dk.deck = DK.buildDeck({ from: dk.from, to: dk.to, title: dk.title, closing: dk.closing, off: dk.off }); return dk.deck; }
+async function deckPlay(start) {
+  const M = DK, sl = dk.deck.slides; dk.i = Math.max(0, Math.min(sl.length - 1, start));
+  let el = $('#dk-play'); if (!el) { el = document.createElement('div'); el.id = 'dk-play'; el.className = 'dk-play'; document.body.appendChild(el); }
+  const show = () => { el.innerHTML = `<div class="dk-stage"><div class="dk-fit">${M.slideHtml(sl[dk.i])}</div></div>
+      <div class="dk-ctl"><button data-dk="-1">‹</button><span>${dk.i + 1} / ${sl.length}</span><button data-dk="1">›</button><button data-dk="x">×</button></div>`;
+    fit(); M.fillPhotos(el); };
+  const fit = () => { const f = el.querySelector('.dk-fit'); if (f) f.style.transform = `translate(-50%, -50%) scale(${Math.min(innerWidth / 1280, innerHeight / 720)})`; };
+  const go = d => { dk.i = Math.max(0, Math.min(sl.length - 1, dk.i + d)); show(); };
+  const close = () => { document.removeEventListener('keydown', key); removeEventListener('resize', fit); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); };
+  const key = ev => { if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(ev.key)) go(1); else if (['ArrowLeft', 'PageUp'].includes(ev.key)) go(-1); else if (ev.key === 'Escape') close(); };
+  el.onclick = ev => { const b = ev.target.closest('[data-dk]'); if (b) { b.dataset.dk === 'x' ? close() : go(+b.dataset.dk); return; } go(ev.clientX > innerWidth / 3 ? 1 : -1); };
+  document.addEventListener('keydown', key); addEventListener('resize', fit);
+  el.requestFullscreen?.().catch(() => {}); show();
+}
+async function deckPdf() {
+  const M = DK;
+  let el = $('#dk-print'); if (!el) { el = document.createElement('div'); el.id = 'dk-print'; document.body.appendChild(el); }
+  el.innerHTML = dk.deck.slides.map(x => `<div class="dk-page">${M.slideHtml(x)}</div>`).join('');
+  await M.fillPhotos(el); await Promise.all([...el.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  document.body.classList.add('printing-deck'); window.print();
+  setTimeout(() => { document.body.classList.remove('printing-deck'); el.remove(); }, 800);
+}
+async function deckPptx(b) {
+  b.disabled = true; const old = b.innerHTML; b.textContent = '…';
+  try { const M = DK, G = await import('./share.js'), blob = await M.toPptx(dk.deck, dk.title);
+    await G.shareBlob(blob, `${dk.title.replace(/[^\w\- ]+/g, '').trim() || 'Praesentation'}.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); }
+  catch (e) { toast(t('story_fail')); }
+  b.disabled = false; b.innerHTML = old;
 }
 
 // ---------- coach's tasks ----------
@@ -1647,6 +1743,13 @@ document.addEventListener('click', ev => {
     case 'aw-announce': if (b.dataset.sure) { S.announceAwards(); toast(t('aw_sent')); render(); } else { b.dataset.sure = '1'; b.textContent = t('aw_sure'); } break;
     case 'gfx-format': gfx.format = b.dataset.v; render(); break;
     case 'slide-new': slideSheet(); break;
+    case 'al-open': albumSheet(b.dataset.id, u); break;
+    case 'al-del': if (b.dataset.sure) { S.deleteAlbum(b.dataset.id); closeSheet(); render(); } else { b.dataset.sure = '1'; b.textContent = t('task_sure'); } break;
+    case 'cp-toggle': { const ids = new Set(S.clubPosters()); b.checked ? ids.add(b.dataset.id) : ids.delete(b.dataset.id); S.setClubPosters([...ids]); toast(t('tip_saved')); break; }
+    case 'dk-kind': dk.off.has(b.dataset.v) ? dk.off.delete(b.dataset.v) : dk.off.add(b.dataset.v); render(); break;
+    case 'dk-play': deckPlay(+b.dataset.i || 0); break;
+    case 'dk-pdf': deckPdf(); break;
+    case 'dk-pptx': deckPptx(b); break;
     case 'totw': ev.preventDefault(); totwSheet(b.dataset.id); break;
     case 'av-del': S.removeAvatar(); render(); break;
     case 'menu': $('#drawer')?.classList.add('open'); break;

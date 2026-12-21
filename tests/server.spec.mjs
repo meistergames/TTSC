@@ -356,6 +356,19 @@ try {
     check((await (await fetch(url + 'rest/v1/avatars?select=path&user_id=eq.' + sub(pTok), { headers: H(stTok) })).json()).length === 1, 'the club sees profile photos');
   }
 
+  // club account: only the admin and the people he names post as the club and add album photos
+  {
+    const sub = tok => JSON.parse(Buffer.from(tok.split('.')[1], 'base64url')).sub;
+    const alb = tok => fetch(url + 'rest/v1/album', { method: 'POST', headers: H(tok), body: JSON.stringify({ path: `${sub(tok)}/album-${crypto.randomUUID()}.jpg` }) });
+    const clubStory = tok => fetch(url + 'rest/v1/stories', { method: 'POST', headers: H(tok), body: JSON.stringify({ path: `${sub(tok)}/${crypto.randomUUID()}.jpg`, club: true }) });
+    check(!(await alb(pTok)).ok && !(await clubStory(pTok)).ok, 'a player cannot post as the club');
+    check((await alb(aTok)).ok, 'the admin adds album photos');
+    check((await fetch(url + 'rest/v1/app_config?on_conflict=key', { method: 'POST', headers: { ...H(aTok), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify([{ key: 'club_posters', value: JSON.stringify([sub(pTok)]) }]) })).ok, 'the admin names club posters');
+    check((await alb(pTok)).ok && (await clubStory(pTok)).ok, 'a named player posts as the club');
+    check(!(await fetch(url + 'rest/v1/app_config?on_conflict=key', { method: 'POST', headers: { ...H(pTok), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify([{ key: 'club_posters', value: '[]' }]) })).ok, 'only the admin changes the list');
+    check((await (await fetch(url + 'rest/v1/album?select=id', { headers: H(stTok) })).json()).length >= 2, 'the club sees the album');
+  }
+
   // home slides: only the admin adds them, the club reads them
   {
     const add = tok => fetch(url + 'rest/v1/slides', { method: 'POST', headers: H(tok), body: JSON.stringify({ title: 'Fanshop', link: 'https://ttsc-buchen.fan12.de/' }) });

@@ -144,6 +144,7 @@ await page.locator('.st-row .st-c').nth(1).click(); await page.waitForSelector('
 check(await page.locator('[data-act="story-viewers"]').count() === 1 && await page.locator('[data-act="story-report"]').count() === 0, 'own story: viewers, no report');
 await page.click('[data-act="story-close"]');
 await go('gfx/photo'); check(await canvasShot('g-photo') > 10000 && await page.locator('[data-act="gfx-story"]').count() === 1, 'studio: own photo template with story button');
+check(!(await tiles()).includes('#/deck') && (await tiles()).includes('#/album'), 'player sees the album, not the presentation maker');
 // share module: a player makes only his own graphics
 await go('share'); check(await page.locator('.gfx-t').count() >= 3 && !(await page.locator('.view').innerText()).includes('ENDSTAND'), 'player sees only his own graphics');
 await go('gfx/badge'); check(await canvasShot('g-badge') > 10000, 'badge graphic drawn');
@@ -279,6 +280,22 @@ await page.click('[data-act="graphic"]'); await page.waitForFunction(() => docum
 check(await page.evaluate(() => document.querySelector('#gc').height) === 1920, 'match graphic: story size');
 await page.click('#gf [data-v="post"]'); check(await page.evaluate(() => document.querySelector('#gc').height) === 1350, 'match graphic: post size');
 await shot('03b-graphic'); await page.click('.sheet .btn.danger-ghost[data-act="close-sheet"]'); check(await page.locator('#sheet').count() === 0, 'graphic sheet has a cancel button');
+// club album and presentations (admin): add a photo, build slides from the season, play, PowerPoint file
+check((await tiles()).includes('#/deck') && (await tiles()).includes('#/album'), 'admin has album and presentation');
+await go('album'); await page.setInputFiles('#alf', join(root, 'assets/logo.png')); await page.waitForSelector('.al-ph', { timeout: 4000 }).catch(() => {});
+check(await page.locator('.al-ph').count() >= 1, 'photo added to the club album');
+check(await page.locator('[data-act="cp-toggle"]').count() >= 5, 'admin chooses who may post as the club');
+await go('deck'); await page.waitForSelector('.dk-thumb', { timeout: 4000 }).catch(() => {});
+check(await page.locator('.dk-thumb').count() >= 6, 'presentation built from the data: ' + await page.locator('.dk-thumb').count());
+await shot('09d-deck');
+await page.click('[data-act="dk-kind"][data-v="results"]'); await page.waitForTimeout(200);
+check(await page.locator('.dk-kinds [data-v="results"]:not(.on)').count() === 1, 'slides can be left out');
+await page.click('.dk-btns [data-act="dk-play"]'); await page.waitForSelector('.dk-play .dk', { timeout: 3000 }).catch(() => {});
+check(await page.locator('.dk-play .dk-cover').count() === 1, 'full-screen presentation starts with the cover'); await shot('09e-deck-play');
+await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); check((await page.locator('.dk-ctl span').innerText()).startsWith('2'), 'arrow key goes on');
+await page.keyboard.press('Escape'); await page.waitForTimeout(150); check(await page.locator('.dk-play').count() === 0, 'Escape closes');
+{ const size = await page.evaluate(async () => { const DK = await import(new URL('js/deck.js', location.href).href); const d = DK.buildDeck({ from: '2026-07-01', to: '2026-12-31', title: 'Test', closing: 'Danke' }); const b = await DK.toPptx(d, 'Test'); return b.size; });
+  check(size > 20000, 'PowerPoint file made: ' + size); }
 // share module: the admin makes club graphics
 await go('share'); check(await page.locator('.gfx-t').count() >= 9, 'admin sees club and own graphics');
 await go('gfx/mystats'); const who = await page.locator('#gw option').count(); check(who >= 10, 'admin picks any player for a personal graphic');
