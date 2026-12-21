@@ -25,11 +25,20 @@ function sound(kind) {
     if (kind === 'shot') set('triangle', 180, 60, 0.12, 0.5);
     else if (kind === 'head' || kind === 'touch') set('sine', 240, 120, 0.08, 0.25);
     else if (kind === 'post') set('square', 900, 600, 0.15, 0.12);
+    else if (kind === 'beep') set('sine', 880, 880, 0.15, 0.2);
     else if (kind === 'whistle') set('sine', 2400, 2300, 0.45, 0.18);
     else if (kind === 'goal') set('sawtooth', 300, 900, 0.5, 0.15);
   } catch (e) { /* no sound */ }
 }
 
+// big countdown number over the frozen pitch
+function countdown(c, big, small) {
+  c.save(); c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 0, 1000, 560);
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 10;
+  c.font = '800 160px "Barlow Condensed", sans-serif'; c.strokeText(big, 500, 250); c.fillText(big, 500, 250);
+  if (small) { c.font = '600 28px "Barlow Condensed", sans-serif'; c.fillText(small, 500, 360); }
+  c.restore();
+}
 let cur = null;
 export function open(u) {
   cur?.close();
@@ -87,12 +96,23 @@ export function open(u) {
       cv.style.width = 1000 * k + 'px'; cv.style.height = 560 * k + 'px'; cv.width = Math.round(1000 * k * dpr); cv.height = Math.round(560 * k * dpr); c.setTransform(cv.width / 1000, 0, 0, cv.height / 560, 0, 0); };
     fit(); addEventListener('resize', fit);
     el.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
-    st.game = s; sound('whistle');
+    st.game = s;
+    // 3-2-1 before kick-off; on a phone held upright it waits until the phone is turned sideways
+    let cd = 3.99, lastN = 0;
+    const upright = () => matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
     const opts = { names, kits: [KITS.home, KITS.cpu], imgs: [me.img, null], goalText: t('du_goal'), boardText: `${CLUB.name} · DÜELLO`.toUpperCase(), targetText: t('du_to', { n: st.target }), goldenText: t('du_golden') };
     let last = performance.now(), acc = 0;
     const frame = now => {
       if (st.game !== s) { removeEventListener('resize', fit); return; }
-      acc += Math.min(0.1, (now - last) / 1000); last = now;
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (cd > 0) {
+        if (!upright()) cd -= dt;
+        const n = Math.ceil(cd - 1);
+        if (n !== lastN && !upright()) { lastN = n; sound(n > 0 ? 'beep' : 'whistle'); }
+        draw(c, s, opts); countdown(c, upright() ? '⟲' : n > 0 ? String(n) : t('du_go'), upright() ? t('du_turn') : '');
+        st.raf = requestAnimationFrame(frame); return;
+      }
+      acc += dt;
       while (acc >= STEP) {
         const mine = { l: touch.l || keys.KeyA || keys.ArrowLeft, r: touch.r || keys.KeyD || keys.ArrowRight, j: touch.j || keys.KeyW || keys.ArrowUp, k: touch.k || keys.Space || keys.KeyS || keys.ArrowDown };
         step(s, [mine, cpu(s, 1, st.level, ai)], football); acc -= STEP;
