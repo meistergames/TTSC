@@ -875,3 +875,13 @@ body.playing .toast { z-index: 50; }
   .du-end .du-go, .du-end .du-ghost { padding: 11px; }
   .du-menu h1 { font-size: 40px; margin-top: 0; }
 }
+/* Düello: fan buttons (top left) and the chaos message */
+.du-fan { position: absolute; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); display: flex; gap: 6px; z-index: 4; }
+.du-fan button { width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.45); font-size: 21px; line-height: 1; position: relative; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.du-fan button:active { transform: scale(.9); background: rgba(255,255,255,.25); }
+.du-fan button.thr { background: rgba(107,43,217,.6); margin-left: 6px; }
+.du-fan button.thr i { position: absolute; right: -5px; top: -5px; font-style: normal; font-size: 11px; font-weight: 800; background: #F2C14E; color: #1a1200; border-radius: 9px; padding: 1px 5px; }
+.du-fan button:disabled { opacity: .35; }
+.du-toast { position: absolute; top: 64px; left: 50%; transform: translate(-50%, -10px); background: rgba(10,10,14,.85); color: #fff; padding: 8px 16px; border-radius: 999px; font-weight: 700; font-size: 15px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 4; white-space: nowrap; }
+.du-toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (orientation: portrait) { .du-toast { top: 50px; } }

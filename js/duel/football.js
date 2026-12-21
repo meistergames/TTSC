@@ -98,7 +98,9 @@ function player(c, p, look, kit, img) {
 // draws a whole frame. names: [left, right], kits: [{main, alt, shoe, skin, hair}], imgs: [Image|null]
 export function draw(c, s, o) {
   c.drawImage(background(o.boardText || 'DÜELLO'), 0, 0);
-  s.p.forEach((p, i) => player(c, p, s.ball, o.kits[i], o.imgs[i]));
+  chaosGround(c, s);
+  s.p.forEach((p, i) => { player(c, p, s.ball, o.kits[i], o.imgs[i]); effects(c, p, s.t); });
+  chaosAir(c, s);
   ball(c, s.ball);
   goalFront(c);
   // scoreboard
@@ -116,6 +118,53 @@ export function draw(c, s, o) {
     c.font = '800 110px "Barlow Condensed", sans-serif'; c.lineWidth = 10; c.strokeStyle = '#000'; c.strokeText(o.goalText, 0, 0); c.fillStyle = s.lastGoal === 0 ? '#fff' : '#F2C14E'; c.fillText(o.goalText, 0, 0); c.restore();
   }
   c.textAlign = 'left';
+}
+// ---------- chaos drawing ----------
+const ICON = { bomb: '💣', ice: '🧊', oil: '🛢️', banana: '🍌', big: '🎈', light: '🪶', wind: '💨' };
+function emoji(c, e, x, y, size) { c.font = `${size}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(e, x, y); }
+function chaosGround(c, s) {
+  const ch = s.chaos; if (!ch) return;
+  if (ch.phase === 'warn' && ['bomb', 'ice', 'oil', 'banana'].includes(ch.kind)) {
+    // a blinking shadow where it will land
+    const k = 1 - ch.t, a = 0.25 + 0.35 * Math.abs(Math.sin(ch.t * 14));
+    c.fillStyle = `rgba(0,0,0,${a})`; c.beginPath(); c.ellipse(ch.x, GROUND + 2, 16 + k * 40, 5 + k * 4, 0, 0, 7); c.fill();
+    c.globalAlpha = 0.5 + 0.5 * k; emoji(c, ICON[ch.kind], ch.x, 120 + k * 60, 30); c.globalAlpha = 1;
+  }
+  if (ch.phase === 'live' && ch.kind === 'oil') {
+    const fade = Math.min(1, ch.t / 1.2);
+    c.save(); c.globalAlpha = fade;
+    const g = c.createRadialGradient(ch.x - 20, GROUND - 2, 4, ch.x, GROUND, ch.w / 2);
+    g.addColorStop(0, '#3a3a46'); g.addColorStop(0.5, '#111115'); g.addColorStop(1, '#050507');
+    c.fillStyle = g; c.beginPath(); c.ellipse(ch.x, GROUND + 1, ch.w / 2, 9, 0, 0, 7); c.fill();
+    c.fillStyle = 'rgba(160,120,255,.35)'; c.beginPath(); c.ellipse(ch.x - 18, GROUND - 1, 18, 2.5, 0, 0, 7); c.fill();
+    c.restore();
+  }
+  if (ch.phase === 'live' && ch.kind === 'banana') emoji(c, '🍌', ch.x, GROUND - 10, 30);
+}
+function chaosAir(c, s) {
+  const ch = s.chaos; if (!ch) return;
+  if (ch.phase === 'live' && (ch.kind === 'bomb' || ch.kind === 'ice')) {
+    if (ch.kind === 'ice') { c.fillStyle = 'rgba(160,220,255,.35)'; c.beginPath(); c.arc(ch.x, ch.y, ch.r + 6, 0, 7); c.fill(); }
+    emoji(c, ICON[ch.kind], ch.x, ch.y, ch.r * 2.1);
+    if (ch.kind === 'bomb' && Math.sin(s.t * 30) > 0) { c.fillStyle = '#FFB020'; c.beginPath(); c.arc(ch.x + 10, ch.y - ch.r, 3, 0, 7); c.fill(); }
+  }
+  if (ch.phase === 'warn' && ['big', 'light', 'wind'].includes(ch.kind)) { c.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(ch.t * 10)); emoji(c, ICON[ch.kind], s.ball.x, s.ball.y - 40, 32); c.globalAlpha = 1; }
+  if (s.bfx?.kind === 'wind') {
+    // wind streaks across the pitch
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2;
+    for (let i = 0; i < 14; i++) { const y = 120 + ((i * 53) % 360), x = ((s.t * 900 * s.bfx.dir + i * 173) % (W + 200) + W + 200) % (W + 200) - 100;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - s.bfx.dir * 60, y); c.stroke(); }
+  }
+  if (s.bfx?.kind === 'light') { c.fillStyle = 'rgba(255,255,255,.15)'; c.beginPath(); c.arc(s.ball.x, s.ball.y, s.ball.r + 10, 0, 7); c.fill(); }
+}
+function effects(c, p, t) {
+  if (p.freeze > 0) {
+    c.save(); c.globalAlpha = 0.55; c.fillStyle = '#9fdcff'; c.beginPath(); c.arc(p.x, p.y, p.r + 4, 0, 7); c.fill();
+    c.globalAlpha = 1; c.strokeStyle = '#e8f7ff'; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y, p.r + 4, 0, 7); c.stroke();
+    emoji(c, '❄️', p.x, p.y - p.r - 14, 22); c.restore();
+  }
+  if (p.stun > 0) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; emoji(c, '💫', p.x + Math.cos(a) * 26, p.y - p.r - 8 + Math.sin(a) * 6, 18); }
+  if (p.slide || p.trip > 0) { c.fillStyle = 'rgba(20,20,26,.6)'; for (let i = 1; i < 4; i++) { c.beginPath(); c.arc(p.x - (p.slide || p.tripDir) * i * 16, GROUND - 3, 5 - i, 0, 7); c.fill(); } }
 }
 const fit = (c, t, w) => { t = String(t || ''); while (t.length > 3 && c.measureText(t).width > w) t = t.slice(0, -2) + '…'; return t; };
 function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }

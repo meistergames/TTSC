@@ -2,6 +2,9 @@
 // who(u, S): who the news is for (null = everyone in the club). A slide shows for 21 days, until the person taps it.
 // Texts in all four languages; keep the title short (one line on a phone).
 export const NEWS = [
+  { id: 'duello-kaos', date: '2026-12-21', icon: '🌪️', c: '#6B2BD9', link: '#/games',
+    title: { tr: 'Düello: Kaos modu', de: 'Düello: Chaos-Modus', en: 'Düello: Chaos mode', fr: 'Düello : mode Chaos' },
+    sub: { tr: 'Tribün sahaya bomba, buz topu, motor yağı atıyor! Konfeti, düdük ve yuhalama da var.', de: 'Die Tribüne wirft Bomben, Eisbälle und Motoröl! Dazu Konfetti, Tröte und Buhrufe.', en: 'The stands throw bombs, ice balls and engine oil! Plus confetti, horns and boos.', fr: 'Les tribunes lancent bombes, boules de glace et huile ! Plus confettis, trompettes et huées.' } },
   { id: 'duello', date: '2026-12-21', icon: '⚽', c: '#1F6FEB', link: '#/games',
     title: { tr: 'Yeni oyun: DÜELLO', de: 'Neues Spiel: DÜELLO', en: 'New game: DÜELLO', fr: 'Nouveau jeu : DÜELLO' },
     sub: { tr: 'Kafa kafaya 1’e 1 maç. Bilgisayarı yenebilir misin?', de: 'Kopf an Kopf, 1 gegen 1. Schlägst du den Computer?', en: 'Head to head, 1 on 1. Can you beat the computer?', fr: 'Tête contre tête, 1 contre 1. Battras-tu l’ordinateur ?' } },
