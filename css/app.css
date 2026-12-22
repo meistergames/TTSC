@@ -925,3 +925,22 @@ img.du-sw { object-fit: contain; } .sw-shoe { width: 46px; height: 28px; } .sw-b
 .sw-ch { width: 44px; height: 48px; } .du-g.ch { width: 58px; height: 62px; }
 .du-row2 { display: flex; gap: 8px; } .du-row2 > * { flex: 1; text-align: center; }
 .du-up { display: block; cursor: pointer; }
+
+/* games screen (Dec 2026): tabs Play / League / My progress; outside games as a small sideways row */
+.qz-card .qz-h { font: 700 19px 'Barlow Condensed', Barlow, sans-serif; letter-spacing: .02em; }
+.qz-card .qz-h + p { margin: 4px 0 0; }
+.g-teaser { margin-top: 12px; gap: 12px; }
+.g-teaser .rank { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--red); color: #fff; font: 700 18px 'Barlow Condensed', sans-serif; flex: none; }
+.g-teaser small { display: block; color: var(--muted); }
+.g-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scrollbar-width: none; }
+.g-row::-webkit-scrollbar { display: none; }
+.g-mini { flex: 0 0 88px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); text-align: center; }
+.g-mini .gi { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+.g-mini .ti { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 22%, transparent); color: var(--c); }
+.g-mini .ti svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.g-mini .tl { font: 600 13px/1.15 Barlow, sans-serif; }
+.g-lv { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 10px; }
+.g-lv > b { font: 700 22px 'Barlow Condensed', sans-serif; }
+.g-lv > i { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.g-lv > i span { display: block; height: 100%; background: var(--red); }
+.g-lv > small.muted { grid-column: 1 / -1; margin-top: 4px; }

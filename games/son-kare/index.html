@@ -11,6 +11,7 @@
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}[hidden]{display:none!important}
 </style>
 <title>Son Kare</title>
+<link rel="stylesheet" href="../common.css"><script src="../common.js" data-g="sonkare"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: coach's magnetic tactics board — handwritten header, board canvas, a quiet status line under it */
@@ -138,7 +139,7 @@ function gen(){
 
 // ---------- state ----------
 let phase='idle',t=0,round=0,score=0,stats,choice=-1,freezeAt=0,revealT=0,res=null;
-function startGame(){round=0;score=0;stats={correct:0,rt:0};$('ov').hidden=true;next()}
+function startGame(){SFX.start();round=0;score=0;stats={correct:0,rt:0};$('ov').hidden=true;next()}
 function next(){round++;sc=gen();t=0;phase='play';choice=-1;res=null;$('status').textContent=tx('watch');hud()}
 function hud(){$('hRound').textContent=Math.min(round,ROUNDS)+'/'+ROUNDS;$('hScore').textContent=score}
 function facing(tm){
@@ -154,10 +155,10 @@ function pick(i){
   const L=LV[level];const rt=(performance.now()-freezeAt)/1000;stats.rt+=rt;
   const ok=i===sc.target;let pts=0;
   if(ok){stats.correct++;pts=100+Math.round(50*clamp(1-(rt-.6)/2.4,0,1))}
-  score+=pts;choice=i;res={ok,pts,rt};phase='reveal';revealT=0;$('status').textContent='';hud();
+  ok?SFX.ok():SFX.bad();score+=pts;choice=i;res={ok,pts,rt};phase='reveal';revealT=0;$('status').textContent='';hud();
 }
 function endGame(){
-  phase='end';const key='ttsc_sonkare_best_'+level;const prev=+(store.get(key)||0);const nb=score>prev;if(nb)store.set(key,score);
+  phase='end';SFX.end();const key='ttsc_sonkare_best_'+level;const prev=+(store.get(key)||0);const nb=score>prev;if(nb)store.set(key,score);
   const acc=Math.round(stats.correct/ROUNDS*100),rt=(stats.rt/ROUNDS).toFixed(2);
   $('ovTitle').textContent=nb?tx('newbest'):tx('end');$('how').hidden=true;$('endBox').hidden=false;$('endScore').textContent=score;
   $('endStats').innerHTML=`<dt>${tx('acc')}</dt><dd>${acc}%</dd><dt>${tx('rt')}</dt><dd>${rt} s</dd><dt>${tx('best')}</dt><dd>${Math.max(prev,score)}</dd>`;
@@ -225,7 +226,7 @@ window.addEventListener('keydown',e=>{if(phase!=='freeze')return;const i=['1','2
 $('go').addEventListener('click',startGame);
 $('lang').addEventListener('change',e=>{lang=e.target.value;store.set('ttsc_lang',lang);applyLang()});
 $('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_sonkare_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent=document.title=({"tr": "Son Kare", "de": "Letztes Bild", "en": "Last Frame", "fr": "Dernière image"})[lang]||'Son Kare';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;round=0;score=0;hud();$('status').textContent=''}});
-applyLang();fit();sc=gen();t=D*.4;hud();requestAnimationFrame(loop);
+applyLang();$('ovTitle').textContent=document.title=({"tr": "Son Kare", "de": "Letztes Bild", "en": "Last Frame", "fr": "Dernière image"})[lang]||'Son Kare';fit();sc=gen();t=D*.4;hud();requestAnimationFrame(loop);
 </script>
 
 </html>

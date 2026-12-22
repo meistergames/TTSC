@@ -11,6 +11,7 @@
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}[hidden]{display:none!important}
 </style>
 <title>Taktik</title>
+<link rel="stylesheet" href="../common.css"><script src="../common.js" data-g="taktik"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: coaching playbook — tab bar, then either a lesson library (cards by position) or a board view with narration under the pitch */
@@ -840,7 +841,7 @@ cvF.addEventListener('pointerdown',e=>{const rc=cvF.getBoundingClientRect();cons
 const QN=8,cvQ=$('cvQ'),gQ=cvQ.getContext('2d');
 let qList=[],qi=0,qScore=0,qMap={},qPhase='ask',qPrev=null,qPS=0,qk=1,qD=0,qStep=0,qHold=0,qPicked=null;
 function sizeQ(){if(qList[qi])size(cvQ,qList[qi].view)}
-function startQuiz(){const pool=filtered().filter(l=>diverge(l)>0);for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+function startQuiz(){SFX.start();const pool=filtered().filter(l=>diverge(l)>0);for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
   qList=pool.slice(0,QN);qi=0;qScore=0;if(!qList.length)return;setupQ();nav('karar')}
 function setupQ(){const l=qList[qi];qMap=Math.random()<.5?{A:'good',B:'bad'}:{A:'bad',B:'good'};qPhase='ask';qPrev=null;qPS=0;qk=1;qD=diverge(l);qStep=0;qHold=0;qPicked=null;sizeQ();renderQ();window.scrollTo(0,0)}
 function renderQ(){const l=qList[qi];if(!l)return;
@@ -849,7 +850,7 @@ function renderQ(){const l=qList[qi];if(!l)return;
   const n=$('qNarr');
   if(qPhase==='end'){const pct=Math.round(qScore/qList.length*100);const prev=+(store.get('ttsc_taktik_quiz_best')||0);if(pct>prev)store.set('ttsc_taktik_quiz_best',pct);
     $('qMeta').innerHTML='';$('qTitle').textContent=t('result');n.className='narr good';n.innerHTML=`<span class="score">${qScore}/${qList.length}</span><span class="k">${t('best')}: ${Math.max(prev,pct)}%</span>`;
-    try{window.parent.postMessage({source:'ttsc-games',game:'taktik-karar',score:qScore,questions:qList.length,accuracy:pct,lessons:qList.map(x=>x.id)},'*')}catch(e){}}
+    SFX.end();try{window.parent.postMessage({source:'ttsc-games',game:'taktik-karar',score:qScore,questions:qList.length,accuracy:pct,lessons:qList.map(x=>x.id)},'*')}catch(e){}}
   else if(qPhase==='ask'){n.className='narr';n.innerHTML='<span class="k"></span><span></span>';n.firstChild.textContent=qPrev?t('watching').replace('{x}',qPrev):'';n.lastChild.textContent=t('ask')}
   else{const s=stepsOf(l,'good');const ok=qMap[qPicked]==='good';const right=qMap.A==='good'?'A':'B';n.className='narr '+(ok?'good':'bad');
     n.innerHTML='<span class="k"></span><span></span>';n.firstChild.textContent=(ok?t('yes'):t('no').replace('{x}',right))+' · '+t('right')+' '+(qStep+1)+'/'+s.length;n.lastChild.textContent=loc(s[qStep].txt)}
@@ -862,7 +863,7 @@ function renderQ(){const l=qList[qi];if(!l)return;
   $('cvQ').hidden=qPhase==='end';
 }
 function watch(x){if(qPhase!=='ask')return;qPrev=x;qPS=1;qk=0;renderQ()}
-function pick(x){if(qPhase!=='ask')return;qPicked=x;if(qMap[x]==='good')qScore++;qPhase='reveal';qStep=0;qk=1;qHold=0;renderQ()}
+function pick(x){if(qPhase!=='ask')return;qPicked=x;if(qMap[x]==='good'){qScore++;SFX.ok()}else SFX.bad();qPhase='reveal';qStep=0;qk=1;qHold=0;renderQ()}
 $('quizGo').onclick=startQuiz;
 $('qA').onclick=()=>watch('A');$('qB').onclick=()=>watch('B');$('qPA').onclick=()=>pick('A');$('qPB').onclick=()=>pick('B');
 $('qNext').onclick=()=>{if(qi>=qList.length-1){qPhase='end';renderQ()}else{qi++;setupQ()}};

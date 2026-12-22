@@ -1,0 +1,25 @@
+/* Shared look of the football-IQ games inside the app: the app's dark charcoal surfaces for every game.
+   Each game keeps its own pitch and its own accent colour, so the four stay distinct. */
+:root[data-g] { --app-bg: #0B0B0E; --app-card: #17171C; --app-line: #27272E; }
+:root[data-g="omuz"] { --night: var(--app-bg); --panel: var(--app-card); --edge: var(--app-line); }
+:root[data-g="sonkare"], :root[data-g="sonkare"][data-theme="dark"] { --bg: var(--app-bg); --board: var(--app-card); --edge: var(--app-line); }
+:root[data-g="kornokta"] { --void: var(--app-bg); --panel: var(--app-card); --edge: var(--app-line); }
+:root[data-g="taktik"], :root[data-g="taktik"][data-theme="dark"] { --bg: var(--app-bg); --surface: var(--app-card); --line: var(--app-line); }
+
+/* inside the app the language comes from the app, so the game's own picker is hidden */
+.in-app #lang { display: none; }
+
+/* level and XP strip shown on the end screen (filled by common.js from the app) */
+.iq-xp { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.06);
+  font: 700 15px 'Barlow Condensed', 'Barlow', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #F2F2F0; }
+.iq-xp b { color: var(--club, #C8102E); font-size: 18px; margin-right: 6px; }
+.iq-xp i { display: block; height: 6px; margin-top: 8px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; font-style: normal; }
+.iq-xp i span { display: block; height: 100%; background: var(--club, #C8102E); transition: width .8s ease; }
+.iq-xp em { display: block; margin-top: 6px; font-style: normal; color: #F5C542; }
+
+.iq-snd { width: 34px; height: 32px; border-radius: 6px; border: 1px solid var(--app-line); background: var(--app-card); color: #F2F2F0;
+  font-size: 15px; line-height: 30px; text-align: center; cursor: pointer; padding: 0; }
+
+/* inside the app its top bar already shows the game name */
+.in-app header h1 { display: none; }
+.in-app header { justify-content: flex-end; }

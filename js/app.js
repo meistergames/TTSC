@@ -1,7 +1,7 @@
 import { CLUB } from './club.js';
 import * as DK from './deck.js';
 import { NEWS } from './news.js';
-import { level as duelLevel, marketValue, money, LEAGUES as DUEL_LEAGUES } from './duel/career.js';
+import { level as duelLevel, xpAt as duelXpAt, marketValue, money, LEAGUES as DUEL_LEAGUES } from './duel/career.js';
 import { t, T, setLang, getLang, locale, LANGS, TAGS, FB_TAGS, REASONS } from './i18n.js';
 import * as S from './store.js';
 
@@ -1252,22 +1252,31 @@ function iqCard(pid, mine) {
       ${p.acc == null ? '<span class="pct muted">–</span>' : `<span class="meter"><span style="width:${p.acc}%" class="${p.acc < 50 ? 'low' : p.acc < 75 ? 'mid' : ''}"></span></span><span class="pct">${p.acc}%</span>`}</div>`; }).join('')}
     <div class="row small muted">${t('iq_note')}</div></section>`;
 }
-function viewGames(_, u) {
+function viewGames(tab, u) {
   const admin = S.isAdmin(u), lang = getLang();
+  tab = ['league', 'mine'].includes(tab) ? tab : 'play';
+  const nav = tabsNav('games', tab === 'play' ? '' : tab, [['', t('g_tab_play')], ['league', t('g_tab_league')], ['mine', t('g_tab_mine')]]);
+  if (tab === 'league') return nav + iqLeagueCard(u) + (admin ? adminGames() : '');
+  if (tab === 'mine') {
+    const dp = S.duelOf(u.id), lv = duelLevel(dp.xp), a0 = duelXpAt(lv), a1 = duelXpAt(lv + 1);
+    return nav + `<section class="card g-lv"><b>${t('du_lvl', { n: lv })}</b><small>${dp.xp - a0} / ${a1 - a0} XP</small><i><span style="width:${Math.round((dp.xp - a0) / (a1 - a0) * 100)}%"></span></i><small class="muted">${t('iq_xp_note')}</small></section>
+      <div class="sec-t">${t('iq_mine')}</div>${iqCard(u.id, true)}`;
+  }
   // the admin's own added games: 'admin' ones only he sees (test), 'all' ones everyone sees
   const extra = S.extraGames().filter(g => admin || g.aud === 'all');
-  const extTile = g => `<a class="tile-m game" href="${esc(g.url)}" target="_blank" rel="noopener" data-act="ext-game" data-g="${esc(g.name)}" style="--c:${g.c || '#E08A00'}">
-      ${g.img ? `<img class="gi" src="${g.img}" alt="" width="64" height="64">` : `<span class="ti">${svg(IC[g.icon || 'flag'])}</span>`}<span class="tl">${esc(g.name)}${g.aud === 'admin' ? ` <i class="test-b">${t('test_badge')}</i>` : ''}</span><small>${esc(typeof g.desc === 'object' ? (g.desc[lang] ?? g.desc.en) : (g.desc || ''))}</small></a>`;
-  return `<button type="button" class="card du-tile" data-act="duel"><span class="du-t">DÜELLO</span><span class="du-d">${t('du_tile')}</span><span class="du-arrow">›</span></button>
-    <div class="sec-t">${t('qz_title')}</div><section class="card qz-card"><p class="muted small">${t('qz_intro')}</p>
+  const extTile = g => `<a class="g-mini" href="${esc(g.url)}" target="_blank" rel="noopener" data-act="ext-game" data-g="${esc(g.name)}" style="--c:${g.c || '#E08A00'}" title="${esc(typeof g.desc === 'object' ? (g.desc[lang] ?? g.desc.en) : (g.desc || ''))}">
+      ${g.img ? `<img class="gi" src="${g.img}" alt="" width="52" height="52">` : `<span class="ti">${svg(IC[g.icon || 'flag'])}</span>`}<span class="tl">${esc(g.name)}${g.aud === 'admin' ? ` <i class="test-b">${t('test_badge')}</i>` : ''}</span></a>`;
+  const now = S.iqLeague(0), mi = now.findIndex(r => r.pid === u.id);
+  const teaser = `<a class="card row g-teaser" href="#/games/league"><span class="rank">${mi >= 0 ? mi + 1 : '–'}</span><span class="grow"><b>${t('iq_league')}</b><small>${mi >= 0 ? t('g_my_place', { n: mi + 1, p: now[mi].points }) : now.length ? t('g_leader', { name: esc(now[0].name), p: now[0].points }) : t('iq_league_empty')}</small></span><span class="chev">›</span></a>`;
+  return nav + `<button type="button" class="card du-tile" data-act="duel"><span class="du-t">DÜELLO</span><span class="du-d">${t('du_tile')}</span><span class="du-arrow">›</span></button>
+    <section class="card qz-card"><b class="qz-h">${t('qz_title')}</b><p class="muted small">${t('qz_intro')}</p>
       <div class="qz-btns"><button class="btn primary" data-act="qz-host">${t('qz_host')}</button><button class="btn" data-act="qz-join">${t('qz_join')}</button></div></section>
-    <div class="sec-t">${t('iq_title')}</div><p class="muted small iq-hint">${t('iq_hint')}</p>
+    <div class="sec-t">${t('iq_title')}</div><p class="muted small iq-hint">${t('iq_hint')} ${t('iq_xp_note')}</p>
     <div class="grid games">${IQ.map(g => `<button type="button" class="tile-m game iq" data-act="play" data-g="${g.id}" style="--c:${g.c}"><span class="ti">${svg(g.icon)}</span><span class="tl">${g.name}</span><small>${t('g_' + g.id.replace('-', '_'))}</small></button>`).join('')}</div>
-    ${iqLeagueCard(u)}
-    <div class="sec-t">${t('iq_mine')}</div>${iqCard(u.id, true)}
+    ${teaser}
     <div class="sec-t">${t('other_games')}</div>
-    <div class="grid games">${[...extra, ...GAMES].map(extTile).join('')}</div>
-    ${admin ? adminGames() : `<p class="muted small center">${t('games_soon')}</p>`}`;
+    <div class="g-row">${[...extra, ...GAMES].map(extTile).join('')}</div>
+    ${admin ? `<p class="muted small">${t('g_admin_hint')}</p>` : ''}`;
 }
 // weekly football-IQ league: top 10 of this week (and my place), last week's winner
 function iqLeagueCard(u) {
@@ -1735,7 +1744,14 @@ window.addEventListener('message', e => {
   const d = e.data;
   if (e.origin !== location.origin || !gameO || !d || d.source !== 'ttsc-games') return;
   if (e.source !== gameO.querySelector('iframe').contentWindow) return;
-  if (S.addGameResult(d)) toast(t('iq_saved'));
+  const x = S.addGameResult(d); if (!x) return;
+  toast(t('iq_saved'));
+  // football-IQ games also raise the player level (the same level as Düello; it unlocks looks only)
+  const u = S.me(), prof = S.duelOf(u.id), lv0 = duelLevel(prof.xp);
+  const gain = Math.round((10 + x.acc * 0.4) * ({ easy: 1, medium: 1.25, hard: 1.5 }[x.level] || 1.25));
+  prof.xp += gain; S.saveDuel(prof);
+  const lv = duelLevel(prof.xp), a0 = duelXpAt(lv), a1 = duelXpAt(lv + 1);
+  e.source.postMessage({ source: 'ttsc-app', xp: { gain, pct: (prof.xp - a0) / (a1 - a0) * 100, label: t('iq_xp_lv', { n: lv, a: prof.xp - a0, b: a1 - a0 }), up: lv > lv0 ? t('du_lvlup', { n: lv }) : '' } }, location.origin);
 });
 
 // ---------- actions ----------

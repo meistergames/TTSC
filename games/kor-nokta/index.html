@@ -11,6 +11,7 @@
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}[hidden]{display:none!important}
 </style>
 <title>Kör Nokta</title>
+<link rel="stylesheet" href="../common.css"><script src="../common.js" data-g="kornokta"></script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: night-vision pitch — header strip, portrait canvas with glowing view cones, one wide call button */
@@ -111,7 +112,7 @@ function setup(){
 }
 function lineY(){return Math.min(...defs.map(d=>d.y))}
 function inCone(d,p){const dd=dist(d,p);if(dd>RANGE||dd<1)return false;return Math.abs(angDiff(Math.atan2(p.y-d.y,p.x-d.x),d.dir))<HALF}
-function startGame(){round=0;score=0;stats={goals:0,reasons:{}};$('ov').hidden=true;next()}
+function startGame(){SFX.start();round=0;score=0;stats={goals:0,reasons:{}};$('ov').hidden=true;next()}
 function next(){round++;setup();phase='play';tt=0;res=null;$('call').disabled=false;hud()}
 function hud(){$('hRound').textContent=Math.min(round,ROUNDS)+'/'+ROUNDS;$('hScore').textContent=score;
   $('hTime').textContent=phase==='play'?Math.max(0,LV[level].time-tt).toFixed(1)+' s':'—'}
@@ -127,10 +128,10 @@ function finish(reason,P){
   let pts=0,sub='';
   if(!reason){stats.goals++;const tight=Math.max(0,me.y-lineY());const bonus=Math.round(50*Math.max(0,1-tight/60));pts=100+bonus;if(bonus>=35)sub=tx('tight')}
   else stats.reasons[reason]=(stats.reasons[reason]||0)+1;
-  score+=pts;res={reason,P,pts,sub,line:lineY(),start:{x:me.x,y:me.y}};phase='result';resT=0;$('call').disabled=true;hud();
+  reason?SFX.bad():SFX.ok();score+=pts;res={reason,P,pts,sub,line:lineY(),start:{x:me.x,y:me.y}};phase='result';resT=0;$('call').disabled=true;hud();
 }
 function endGame(){
-  phase='end';const key='ttsc_kornokta_best_'+level;const prev=+(store.get(key)||0);const nb=score>prev;if(nb)store.set(key,score);
+  phase='end';SFX.end();const key='ttsc_kornokta_best_'+level;const prev=+(store.get(key)||0);const nb=score>prev;if(nb)store.set(key,score);
   const r=Object.entries(stats.reasons).sort((a,b)=>b[1]-a[1])[0];
   $('ovTitle').textContent=nb?tx('newbest'):tx('end');$('how').hidden=true;$('endBox').hidden=false;$('endScore').textContent=score;
   $('endStats').innerHTML=`<dt>${tx('goals')}</dt><dd>${stats.goals}/${ROUNDS}</dd><dt>${tx('common')}</dt><dd>${r?tx(r[0]):tx('none')}</dd><dt>${tx('best')}</dt><dd>${Math.max(prev,score)}</dd>`;
@@ -236,7 +237,7 @@ window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();ca
 $('go').addEventListener('click',startGame);
 $('lang').addEventListener('change',e=>{lang=e.target.value;store.set('ttsc_lang',lang);applyLang()});
 $('lvl').addEventListener('change',e=>{level=e.target.value;store.set('ttsc_kornokta_level',level);if(phase!=='idle'&&phase!=='end'){phase='idle';$('how').hidden=false;$('endBox').hidden=true;$('ovTitle').textContent=document.title=({"tr": "Kör Nokta", "de": "Toter Winkel", "en": "Blind Spot", "fr": "Angle mort"})[lang]||'Kör Nokta';const go=$('go');go.dataset.i='start';go.textContent=tx('start');$('ov').hidden=false;$('call').disabled=true;round=0;score=0;hud()}});
-applyLang();fit();setup();hud();requestAnimationFrame(loop);
+applyLang();$('ovTitle').textContent=document.title=({"tr": "Kör Nokta", "de": "Toter Winkel", "en": "Blind Spot", "fr": "Angle mort"})[lang]||'Kör Nokta';fit();setup();hud();requestAnimationFrame(loop);
 </script>
 
 </html>
