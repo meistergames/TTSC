@@ -296,7 +296,7 @@ for (const l in EXTRA) Object.assign(T[l], EXTRA[l]);
 const LOGIN = {
  "tr": {
   "login_once": "E-postana bir giriş kodu ya da linki gelecek. Bir kez girdikten sonra açık kalırsın.",
-  "login_code_sent": "{email} adresine e-posta gönderdik. İçinde kod varsa buraya yaz, link varsa linke bas. Spam klasörüne de bak.",
+  "login_code_sent": "{email} adresine e-posta gönderdik. İçinde kod varsa buraya yaz, link varsa linke bas. Spam klasörüne de bak (web.de ve GMX'te „Unbekannt” klasörüne de). Birkaç dakika sürebilir.",
   "login_code": "Giriş kodu",
   "login_verify": "Giriş yap",
   "login_other_email": "Başka e-posta",
@@ -318,7 +318,7 @@ const LOGIN = {
  },
  "de": {
   "login_once": "Du bekommst einen Code oder Link per E-Mail. Danach bleibst du angemeldet.",
-  "login_code_sent": "Wir haben eine E-Mail an {email} geschickt. Code hier eingeben oder auf den Link tippen. Schau auch im Spam-Ordner.",
+  "login_code_sent": "Wir haben eine E-Mail an {email} geschickt. Code hier eingeben oder auf den Link tippen. Schau auch im Spam-Ordner (bei web.de und GMX auch unter „Unbekannt“). Das kann ein paar Minuten dauern.",
   "login_code": "Anmeldecode",
   "login_verify": "Anmelden",
   "login_other_email": "Andere E-Mail",
@@ -340,7 +340,7 @@ const LOGIN = {
  },
  "en": {
   "login_once": "You'll get a code or a link by email. After that you stay signed in.",
-  "login_code_sent": "We sent an email to {email}. Enter the code here or tap the link. Check your spam folder too.",
+  "login_code_sent": "We sent an email to {email}. Enter the code here or tap the link. Check your spam folder too (on web.de and GMX also “Unbekannt”). It can take a few minutes.",
   "login_code": "Login code",
   "login_verify": "Sign in",
   "login_other_email": "Different email",
@@ -362,7 +362,7 @@ const LOGIN = {
  },
  "fr": {
   "login_once": "Tu recevras un code ou un lien par e-mail. Ensuite, tu restes connecté.",
-  "login_code_sent": "Nous avons envoyé un e-mail à {email}. Saisis le code ici ou appuie sur le lien. Regarde aussi dans les spams.",
+  "login_code_sent": "Nous avons envoyé un e-mail à {email}. Saisis le code ici ou appuie sur le lien. Regarde aussi dans les spams (sur web.de et GMX aussi « Unbekannt »). Cela peut prendre quelques minutes.",
   "login_code": "Code de connexion",
   "login_verify": "Se connecter",
   "login_other_email": "Autre e-mail",

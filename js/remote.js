@@ -23,10 +23,18 @@ async function call(path, { method = 'GET', body, headers = {}, auth = true } = 
 }
 
 function keep(d) { saveSession({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Math.floor(Date.now() / 1000) + (d.expires_in || 3600), user: { id: d.user.id, email: d.user.email } }); }
+// Renew the login once, even when many requests ask at the same moment (the app loads ~30 lists at start).
+// Only a refused refresh token ends the login; a busy server (429) or no network keeps it for the next try.
+let renewing = null;
 async function fresh() {
   if (!session || session.expires_at - 60 > Date.now() / 1000) return;
-  try { keep(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh_token }, auth: false })); }
-  catch (e) { saveSession(null); throw e; }
+  if (renewing) return renewing;
+  renewing = (async () => {
+    try { keep(await call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: session.refresh_token }, auth: false })); }
+    catch (e) { if (e.status === 400 || e.status === 401 || e.status === 403) saveSession(null); throw e; }
+    finally { renewing = null; }
+  })();
+  return renewing;
 }
 
 // ---------- login with the link from the email (fallback when the email has no code) ----------
