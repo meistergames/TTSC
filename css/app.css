@@ -599,7 +599,6 @@ body.playing .toast { z-index: 50; }
   display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border-radius: 24px;
   background: color-mix(in srgb, var(--card) 78%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
-#app.chat-mode .tabbar { display: none; }
 .tabbar a, .tabbar button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 18px; color: var(--muted); text-decoration: none; background: none; border: 0; font: inherit; }
 .tabbar svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .tabbar span { font-size: 10.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -952,3 +951,11 @@ img.du-sw { object-fit: contain; } .sw-shoe { width: 46px; height: 28px; } .sw-b
 .tip-list .row.tip.done { gap: 6px; align-items: stretch; }
 .tip-list .row.tip.done p { margin: 0; }
 .tip-list .tip-dist { height: 14px; font-size: 10px; }
+
+/* chat: the bottom bar stays (like every other screen); the message box sits just above it.
+   While typing, the bar steps aside so the box sits on the keyboard. */
+#app.chat-mode .composer { bottom: calc(var(--safe-b) + 80px); padding-bottom: 8px; border: 1px solid var(--line); border-radius: 24px; left: 10px; right: 10px; max-width: 540px; }
+#app.chat-mode .view { padding-bottom: calc(150px + var(--safe-b)); }
+#app.chat-mode:has(.composer input:focus) .tabbar { display: none; }
+#app.chat-mode:has(.composer input:focus) .composer { bottom: 0; left: 0; right: 0; border-radius: 0; border-width: 1px 0 0; padding-bottom: calc(8px + var(--safe-b)); }
+#app.chat-mode ~ .upd { bottom: calc(150px + var(--safe-b)); }
