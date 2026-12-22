@@ -165,7 +165,6 @@ export function open(u) {
         <p class="du-rec">${t('du_career_hint')}</p>
         <div class="du-lg"><b>${prof.champ ? '👑 ' : ''}${opp.league}</b><span class="du-dots">${[0, 1, 2].map(i => `<i class="${i < opp.op ? 'on' : i === opp.op ? 'cur' : ''}"></i>`).join('')}</span></div>
         <p class="du-next">${t('du_next', { o: esc(opp.name) })}</p>
-        ${opp.ease ? `<p class="du-free">😮‍💨 ${t('du_ease')}</p>` : ''}
         ${['shot', 'speed', 'jump'].map(k => `<div class="du-stat"><span>${t('du_st_' + k)}</span>${bar(prof.pts[k], CR.MAX_PTS)}${prof.free > 0 && prof.pts[k] < CR.MAX_PTS ? `<button class="du-plus" data-d="pt" data-v="${k}" aria-label="+">+</button>` : ''}</div>`).join('')}
         ${prof.free > 0 ? `<p class="du-free">${t('du_pts_free', { n: prof.free })}</p>` : ''}
         <button class="du-go" data-d="career">${t('du_career_play')}</button></div>
