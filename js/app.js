@@ -528,9 +528,11 @@ function viewTips(tab, u) {
   if (tab === 'table') return nav + tipTableView(u);
   if (tab === 'bonus') return nav + bonusView(u);
   const all = S.tipMatches(), open = all.filter(S.tipOpen).slice(0, 5), played = all.filter(e => !S.tipOpen(e)).reverse().slice(0, 6);
-  return nav + `<p class="small muted">${t('tip_rules', { n: S.jokersLeft() })}</p>
+  const tab_ = S.tipTable('season'), mi = tab_.findIndex(r => r.uid === u.id), me_ = tab_[mi];
+  const sum = `<a class="card tip-sum" href="#/tips/table"><span><b>${me_ ? mi + 1 + '.' : '–'}</b><small>${t('tip_s_rank')}</small></span><span><b>${me_ ? me_.points : 0}</b><small>${t('tip_s_pts')}</small></span><span><b>${S.jokersLeft()}</b><small>${t('tip_s_jokers')}</small></span><span class="chev">›</span></a>`;
+  return nav + sum + `<p class="small muted">${t('tip_rules', { n: S.jokersLeft() })}</p>
     ${open.length ? open.map(e => tipCard(e)).join('') : `<div class="card empty">${t('tip_none_open')}</div>`}
-    ${played.length ? `<div class="sec-t">${t('tip_played')}</div>${played.map(e => tipDone(e, u)).join('')}` : ''}`;
+    ${played.length ? `<div class="sec-t">${t('tip_played')}</div><section class="card list tip-list">${played.map(e => tipDone(e, u)).join('')}</section>` : ''}`;
 }
 // an open match: my tip with − / + for both sides, joker, save
 function tipCard(e) {
@@ -549,10 +551,10 @@ function tipDone(e, u) {
   const w = all.filter(x => x.us > x.them).length, d = all.filter(x => x.us === x.them).length, l = n - w - d;
   const top = Object.entries(all.reduce((c, x) => (c[`${x.us}:${x.them}`] = (c[`${x.us}:${x.them}`] || 0) + 1, c), {})).sort((a, b) => b[1] - a[1])[0];
   const pts = m ? S.tipPoints(m, e) : null, pct = x => n ? Math.round(x / n * 100) : 0;
-  return `<section class="card tip done"><div class="tip-h"><b>${teams(e)}</b>${e.result ? `<span class="res">${e.home ? `${e.result.us}:${e.result.them}` : `${e.result.them}:${e.result.us}`}</span>` : `<small class="muted">${t('tip_running')}</small>`}</div>
+  return `<div class="row col tip done"><div class="tip-h"><b>${teams(e)}</b>${e.result ? `<span class="res">${e.home ? `${e.result.us}:${e.result.them}` : `${e.result.them}:${e.result.us}`}</span>` : `<small class="muted">${t('tip_running')}</small>`}</div>
     <p class="small">${m ? `${t('tip_yours', { tip: `${m.us}:${m.them}` })}${m.joker ? ' · ' + t('tip_joker') : ''}${pts != null ? ` · <b class="${pts ? 'ok-t' : ''}">+${pts}</b>` : ''}` : `<span class="muted">${t('tip_no_tip')}</span>`}</p>
     ${n ? `<div class="tip-dist"><i style="flex:${w || .001}" class="w">${pct(w)}%</i><i style="flex:${d || .001}" class="d">${pct(d)}%</i><i style="flex:${l || .001}" class="l">${pct(l)}%</i></div>
-    <p class="small muted">${t('tip_dist', { n, top: top ? top[0] : '–' })}</p>` : ''}</section>`;
+    <p class="small muted">${t('tip_dist', { n, top: top ? top[0] : '–' })}</p>` : ''}</div>`;
 }
 function tipTableView(u) {
   const kind = S.pref('tip-kind') === 'week' ? 'week' : 'season', rows = S.tipTable(kind), wk = S.lastTipWeek(), mine = rows.findIndex(r => r.uid === u.id);
@@ -1152,7 +1154,7 @@ function viewNotes(u) {
 // ---------- stats ----------
 let sortKey = 'rate';
 function viewStats(tab, u) {
-  const tabs = [['team', t('team_stats')], ['players', t('player_stats_tab')], ...(S.isPlaying(u) ? [['me', t('my_stats')]] : []), ['awards', t('awards')]];
+  const tabs = [['team', t('team_stats')], ['players', t('player_stats_tab')], ...(S.isPlaying(u) ? [['me', t('st_tab_me')]] : []), ['awards', t('awards')]];
   if (!tabs.some(x => x[0] === tab)) tab = 'team';
   const nav = tabsNav('stats', tab, tabs);
   if (tab === 'me') return nav + playerBody(u.id, u);

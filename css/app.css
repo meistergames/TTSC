@@ -944,3 +944,11 @@ img.du-sw { object-fit: contain; } .sw-shoe { width: 46px; height: 28px; } .sw-b
 .g-lv > i { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .g-lv > i span { display: block; height: 100%; background: var(--red); }
 .g-lv > small.muted { grid-column: 1 / -1; margin-top: 4px; }
+/* Tippspiel: my place, points and jokers on top; played matches as one compact list */
+.tip-sum { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: center; gap: 6px; text-align: center; margin-bottom: 10px; }
+.tip-sum b { display: block; font: 700 26px/1 'Barlow Condensed', sans-serif; }
+.tip-sum span:first-child b { color: var(--red); }
+.tip-sum small { color: var(--muted); font-size: 12px; }
+.tip-list .row.tip.done { gap: 6px; align-items: stretch; }
+.tip-list .row.tip.done p { margin: 0; }
+.tip-list .tip-dist { height: 14px; font-size: 10px; }
