@@ -733,3 +733,22 @@ language sql stable security definer set search_path = public as $$
 revoke execute on function public.team_of_week(uuid, int[]) from public, anon;
 grant execute on function public.team_of_week(uuid, int[]) to authenticated;
 
+
+-- ideas and bug reports from anyone in the club; only the admin reads them (and the sender his own)
+create table if not exists public.feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  name text not null default '' check (char_length(name) <= 80),
+  kind text not null check (kind in ('idea', 'bug')),
+  text text not null check (char_length(text) between 1 and 1000),
+  done boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.feedback enable row level security;
+drop policy if exists feedback_read on public.feedback;
+create policy feedback_read on public.feedback for select using (public.is_admin() or user_id = auth.uid());
+drop policy if exists feedback_add on public.feedback;
+create policy feedback_add on public.feedback for insert with check (public.is_club() and user_id = auth.uid());
+drop policy if exists feedback_done on public.feedback;
+create policy feedback_done on public.feedback for update using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update on public.feedback to authenticated;

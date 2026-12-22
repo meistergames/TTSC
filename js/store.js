@@ -85,8 +85,8 @@ export function reload() {
     qNew('match_ratings', 'select=event_id,rater_id,player_id,rating'), R.rpc('rating_summary').catch(() => []),
     qNew('tasks', 'select=*&order=created_at.desc&limit=500'), qNew('task_done', 'select=*'),
     R.rpc('iq_week_board', { d: weekStart(0) }).catch(() => []), R.rpc('iq_week_board', { d: weekStart(-1) }).catch(() => []),
-    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'), qNew('avatars', 'select=*'), qNew('album', 'select=*&order=day.desc,created_at.desc'), qNew('duel', 'select=*'),
-  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides, avatars, album, duel]) => {
+    qNew('predictions', 'select=*'), qNew('bonus_questions', 'select=*&order=created_at'), qNew('bonus_answers', 'select=*'), qNew('badges', 'select=*'), qNew('stories', 'select=*&order=created_at'), qNew('story_views', 'select=*'), qNew('story_reactions', 'select=*'), qNew('story_reports', 'select=*'), qNew('slides', 'select=*&order=created_at.desc'), qNew('avatars', 'select=*'), qNew('album', 'select=*&order=day.desc,created_at.desc'), qNew('duel', 'select=*'), qNew('feedback', 'select=*&order=created_at.desc&limit=200'),
+  ]).then(([profiles, avail, events, rsvps, att, mstats, notes, selfs, msgs, members, fees, bookings, repairs, invites, season, config, games, plays, ratings, rateSum, tasks, taskDone, iqNow, iqLast, tips, bonusQ, bonusA, badges, stories, sViews, sReacts, sReports, slides, avatars, album, duel, feedback]) => {
     const n = emptyDb(); n.seen = db.seen;
     n.users = profiles.map(p => ({ id: p.id, name: p.name, role: p.role, num: p.num || 0, pos: p.pos || 'MF', lang: p.lang, title: p.title || '', plays: !!p.plays }));
     avail.forEach(a => { n.availability[a.player_id] = { s: a.status, at: a.updated_at }; });
@@ -116,6 +116,7 @@ export function reload() {
     n.storyReports = sReports.map(x => ({ sid: x.story_id, uid: x.user_id }));
     n.album = album.map(a => ({ id: a.id, path: a.path, caption: a.caption || '', day: a.day, by: a.by }));
     n.avatars = Object.fromEntries(avatars.map(a => [a.user_id, a.path]));
+    n.feedback = feedback.map(f => ({ id: f.id, uid: f.user_id, name: f.name || '', kind: f.kind, text: f.text, done: !!f.done, at: f.created_at }));
     n.duel = Object.fromEntries(duel.map(d => [d.user_id, { ...d.data, xp: d.xp }]));
     n.slides = slides.map(x => ({ id: x.id, title: x.title, sub: x.sub || '', link: x.link || '', path: x.path || null, until: x.until }));
     n.badges = badges.map(b => ({ uid: b.user_id, key: b.key, at: b.at }));
@@ -649,6 +650,7 @@ export const BADGES = [
   { k: 'jury5', ic: 'star', ok: c => c.rated >= 5 },
   { k: 'iqweek', ic: 'bulb', ok: c => c.iqWin },
   { k: 'iq300', ic: 'bulb', ok: c => c.iqBest >= 300 },
+  { k: 'starter', ic: 'check', ok: c => c.starter },
 ];
 export const badgesOf = uid => (db.badges || []).filter(b => b.uid === uid).sort((a, b) => a.at.localeCompare(b.at));
 // what I have earned now from my own data (only adds, never takes away)
@@ -663,7 +665,8 @@ export function earnable(u = me()) {
   const last = iqLeague(-1), now = iqLeague(0);
   const iqWin = !!last[0] && last[0].pid === u.id && last[0].points > 0;
   const iqBest = Math.max(0, ...[...last, ...now].filter(r => r.pid === u.id).map(r => r.points));
-  const c = { st, hat, motm, tasks, exact, rated, iqWin, iqBest }, have = new Set(badgesOf(u.id).map(b => b.key));
+  const starter = firstSteps(u).every(x => x.done);
+  const c = { st, hat, motm, tasks, exact, rated, iqWin, iqBest, starter }, have = new Set(badgesOf(u.id).map(b => b.key));
   return BADGES.filter(b => (!b.p || plays) && !have.has(b.k) && b.ok(c)).map(b => b.k);
 }
 export function awardBadges() {
@@ -1115,4 +1118,30 @@ function seed() {
     { id: 'q2', q: 'Rückrunde’de takımın gol kralı kim olur?', choices: null, points: 8, closes: soon, answer: null }];
   const bonusA = users.slice(2, 8).map((u, i) => ({ qid: 'q1', uid: u.id, name: u.name, answer: ['1–3', '4–6', '4–6', '7–10', '1–3', '4–6'][i] }));
   return { v: 2, session: { userId: null }, users, events, rsvp, attendance, stats, availability, notes, self, messages, members, bookings, repairs, games, ratings, tasks, taskDone, tips, bonusQ, bonusA, badges: [], stories: demoStories(users), storyViews: [], storyReacts: [], storyReports: [], slides: [{ id: 'sl1', title: 'Neue Trikots im Fanshop', sub: 'Heim- und Auswärtstrikot, Schal und Mütze', link: 'https://ttsc-buchen.fan12.de/', path: null, until: null }], seen: {} };
+}
+
+// ---------- first steps for someone new (home card; all done = badge 'starter') ----------
+export const hasAvatar = uid => !!(db.avatars || {})[uid];
+export function firstSteps(u = me()) {
+  if (!u) return [];
+  return [
+    { k: 'photo', done: hasAvatar(u.id), href: '#/me' },
+    can(u, 'tips') && { k: 'tip', done: (db.tips || []).some(x => x.uid === u.id), href: '#/tips' },
+    can(u, 'games') && { k: 'iq', done: (db.games || []).some(g => g.pid === u.id), href: '#/games' },
+    can(u, 'games') && { k: 'duel', done: (duelOf(u.id).games || 0) > 0, href: '#/games' },
+  ].filter(Boolean);
+}
+
+// ---------- ideas and bug reports to the admin ----------
+export const ideasList = () => db.feedback || [];
+export function sendIdea(kind, text) {
+  const u = me(); text = String(text || '').trim().slice(0, 1000); if (!u || !text || !['idea', 'bug'].includes(kind)) return null;
+  const f = { id: uid(), uid: u.id, name: u.name, kind, text, done: false, at: new Date().toISOString() };
+  (db.feedback ||= []).unshift(f); persist();
+  W(() => R.insert('feedback', { id: f.id, user_id: u.id, name: u.name, kind, text }));
+  return f;
+}
+export function setIdeaDone(id, done = true) {
+  const f = (db.feedback || []).find(x => x.id === id); if (!f) return;
+  f.done = done; persist(); W(() => R.update('feedback', 'id=eq.' + id, { done }));
 }

@@ -86,7 +86,7 @@ await page.evaluate(async id => { const S = await import(new URL('js/store.js', 
 // badges: earned ones show on home once and on the profile (all 14 for a player, the missing ones greyed)
 await go('');
 check(await page.locator('.slide.sl-badge').count() === 1, 'new badge slide on home');
-await go('me'); check(await page.locator('.card.badges .badge').count() === 14 && await page.locator('.badge.got').count() >= 1, 'profile lists badges');
+await go('me'); check(await page.locator('.card.badges .badge').count() === 15 && await page.locator('.badge.got').count() >= 1, 'profile lists badges');
 await shot('05b-badges');
 // season awards: a live race for everyone; only the admin announces
 await go('stats/awards'); check(await page.locator('.card.award').count() === 7 && await page.locator('[data-act="aw-announce"]').count() === 0, 'player sees the award race');
@@ -102,6 +102,10 @@ await page.click('[data-act="totw"]'); await page.waitForSelector('.pitch .pl', 
 check(await page.locator('.pitch .pl').count() === 11, 'team of the week: eleven players on the pitch'); await shot('05w-totw'); await page.click('.sheet [data-act="close-sheet"]');
 check(await page.locator('.home-main .tile-m, .home-side .tile-m').count() === 0 && await page.locator('.tabbar a, .tabbar button').count() === 5, 'modules moved to the bottom bar and the menu');
 await page.click('.tabbar [data-act="menu"]'); await page.waitForTimeout(400); check(await page.locator('.drawer.open .dr-grid .tile-m').count() >= 6, 'menu opens from the right with all modules');
+check(await page.locator('.fs-card .fs-i').count() >= 3 && await page.locator('.tour').count() === 0, 'first steps card on home, no welcome tour in the demo');
+await page.click('.drawer.open [data-act="idea"]'); await page.waitForSelector('#fbt'); await page.fill('#fbt', 'Mehr Taktikspiele bitte'); await page.click('#fbok'); await page.waitForTimeout(100);
+await go('ideas'); check((await page.locator('.view').innerText()).includes('Mehr Taktikspiele'), 'an idea is sent and listed');
+await go(''); await page.click('.tabbar [data-act="menu"]'); await page.waitForTimeout(400);
 await shot('05m-menu'); await page.click('.dr-x'); await page.waitForTimeout(300);
 // profile photo
 await go('me'); await page.setInputFiles('#avp2', join(root, 'assets/logo.png')); await page.waitForSelector('[data-act="av-del"]', { timeout: 3000 }).catch(() => {});

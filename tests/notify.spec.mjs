@@ -101,5 +101,10 @@ check(r.length >= 1 && r.every(x => !x.title.includes('Anna')), 'club story push
 r = plan({ type: 'story_reports', rows: [{ story_id: 's1', author: 'Anna' }], profiles: P });
 check(r.length >= 1 && r.every(x => P.find(p => p.id === x.to).role === 'admin'), 'story report only to admins');
 
+r = plan({ type: 'profiles', rows: [{ id: 'n1', name: 'Neu Ling', role: 'pending' }, { id: 'n2', name: 'Invited', role: 'player' }], profiles: P });
+check(r.length >= 1 && r.every(x => P.find(p => p.id === x.to).role === 'admin' && x.url === '#/members') && r.every(x => x.body.includes('Neu Ling')), 'join request only to admins, only for pending people');
+r = plan({ type: 'feedback', rows: [{ id: 'f1', user_id: 'p1', name: 'Anna', kind: 'bug', text: 'Secret bug text' }], profiles: P });
+check(r.length >= 1 && r.every(x => P.find(p => p.id === x.to).role === 'admin' && !x.body.includes('Secret') && !x.title.includes('Secret')), 'feedback push only to admins, without its text');
+
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('notify ok');

@@ -959,3 +959,42 @@ img.du-sw { object-fit: contain; } .sw-shoe { width: 46px; height: 28px; } .sw-b
 #app.chat-mode:has(.composer input:focus) .tabbar { display: none; }
 #app.chat-mode:has(.composer input:focus) .composer { bottom: 0; left: 0; right: 0; border-radius: 0; border-width: 1px 0 0; padding-bottom: calc(8px + var(--safe-b)); }
 #app.chat-mode ~ .upd { bottom: calc(150px + var(--safe-b)); }
+
+/* welcome tour (first time on this phone) */
+.tour { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(5,5,8,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fade .25s ease; }
+.tour-card { width: min(420px, 100%); max-height: calc(100dvh - 40px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 26px 22px 18px; text-align: center; box-shadow: var(--lift); }
+.tour-card h2 { margin: 12px 0 6px; font-size: 26px; }
+.tour-card p { color: var(--muted); margin: 0 0 14px; }
+.tour-crest { display: block; margin: 0 auto; object-fit: contain; border-radius: 16px; }
+.tour-bell { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--red-soft); color: var(--red); }
+.tour-bell svg { width: 36px; height: 36px; }
+.tour-list { list-style: none; margin: 0 0 8px; padding: 0; text-align: left; display: grid; gap: 10px; }
+.tour-list li { display: flex; align-items: center; gap: 12px; }
+.tour-list .ti { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--red-soft); color: var(--red); }
+.tour-list .ti svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tour-how { background: var(--sunk); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--ink) !important; text-align: left; }
+.tour-dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0 12px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--line); transition: width .2s; }
+.tour-dots i.on { width: 20px; background: var(--red); }
+.tour-btns { display: flex; justify-content: space-between; gap: 10px; }
+.tour-btns .btn { flex: 1; }
+@keyframes fade { from { opacity: 0; } }
+
+/* first steps on home */
+.fs-card .fs-h { display: flex; align-items: center; gap: 8px; }
+.fs-card .fs-h b { flex: 1; font: 700 18px 'Barlow Condensed', sans-serif; }
+.fs-card .fs-h small { color: var(--muted); font-weight: 700; }
+.fs-bar { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 8px 0 10px; }
+.fs-bar span { display: block; height: 100%; background: var(--red); transition: width .6s ease; }
+.fs-list { display: grid; gap: 4px; }
+.fs-i { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-radius: 10px; font-weight: 600; }
+.fs-i i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex: none; }
+.fs-i .chev { margin-left: auto; }
+.fs-i.done { color: var(--ok); font-weight: 500; }
+.fs-card > p { margin: 8px 0 0; }
+
+/* ideas and bug reports */
+.fb-item p { margin: 4px 0 6px; white-space: pre-wrap; }
+.fb-item.done { opacity: .6; }
+.fb-item .btn { align-self: flex-start; }
+.drawer .dr-link { width: 100%; text-align: left; }

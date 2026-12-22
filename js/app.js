@@ -140,7 +140,7 @@ function badges(u) {
 }
 
 // ---------- router ----------
-const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx, story: viewStory, 'story-new': viewStoryNew, slides: viewSlides, album: viewAlbum, deck: viewDeck };
+const routes = { import: viewImport, '': viewHome, cal: viewCal, ev: viewEvent, msg: viewMsg, stats: viewStats, p: viewPlayer, games: viewGames, club: viewClub, players: viewPlayers, members: viewMembers, building: viewBuilding, me: viewMe, tasks: viewTasks, task: viewTask, tips: viewTips, share: viewShare, gfx: viewGfx, story: viewStory, 'story-new': viewStoryNew, slides: viewSlides, album: viewAlbum, deck: viewDeck, ideas: viewIdeas };
 const MOD_OF = { import: 'members', cal: 'cal', ev: 'cal', msg: 'msg', stats: 'stats', p: 'stats', games: 'games', club: 'club', players: 'players', members: 'members', building: 'building', tasks: 'tasks', task: 'tasks', tips: 'tips', share: 'share', gfx: 'share', album: 'album', deck: 'deck' };
 // The back arrow goes one level up, not to the previous screen: a match → calendar,
 // a player → player tracking (staff) or player stats, any module (and its tabs) → home.
@@ -178,7 +178,7 @@ export function render() {
   const mod = MOD_OF[r];
   const view = routes[r] || viewHome;
   const body = mod && !S.can(u, mod) ? `<div class="card empty locked">${ic('lock')} ${t('no_access')}</div>` : view(id, u);
-  const title = r === '' ? t('appName') : r === 'me' ? t('mod_me') : r === 'story-new' || r === 'story' ? t('story_new') : r === 'slides' ? t('slides_manage') : t('mod_' + mod);
+  const title = r === '' ? t('appName') : r === 'me' ? t('mod_me') : r === 'ideas' ? t(S.isAdmin(u) ? 'ib_inbox' : 'ib_mine') : r === 'story-new' || r === 'story' ? t('story_new') : r === 'slides' ? t('slides_manage') : t('mod_' + mod);
   app.className = r === 'msg' && id !== 'notes' && S.can(u, 'msg') ? 'chat-mode' : '';
   app.innerHTML = `
     <header class="top">
@@ -186,7 +186,7 @@ export function render() {
         : `<button class="back-btn" data-act="back" aria-label="${t('back')}">‹</button><span class="top-t">${esc(title)}</span>`}
       <a class="me-chip" href="#/me">${avatar(u, 'sm')}<span>${esc(u.name.split(' ')[0])}</span></a>
     </header>
-    <main class="view ${route === lastRoute ? '' : 'enter'}">${body}</main>${r === 'story' || r === 'story-new' ? '' : navBar(u, r)}`;
+    <main class="view ${route === lastRoute ? '' : 'enter'}">${body}</main>${r === 'story' || r === 'story-new' ? '' : navBar(u, r)}${showTour() ? tourHTML(u) : ''}`;
   const same = route === lastRoute; lastRoute = route;
   if (app.className === 'chat-mode') {
     const c = $('.composer #cm'); if (c && same) { c.value = draft; if (focused) c.focus(); }
@@ -266,7 +266,7 @@ function viewHome(_, u) {
       <div class="car-dots">${slides.map((_, i) => `<i data-i="${i}"></i>`).join('')}</div></section>
     ${S.isAdmin(u) ? `<a class="car-admin" href="#/slides">${ic('pen')} ${t('slides_manage')}</a>` : ''}
     ${upNext(u)}
-  </div><div class="home-side">`;
+  </div><div class="home-side">` + firstStepsCard(u);
   if (S.isAdmin(u) && S.pendingUsers().length) html += `<a class="card notice" href="#/members"><span class="dot"></span><b>${t('pending_n', { n: S.pendingUsers().length })}</b><span class="chev">›</span></a>`;
   if (S.isPlaying(u)) {
     const a = S.availability(u.id).s;
@@ -295,7 +295,9 @@ function navBar(u, r) {
       <div class="dr-head"><a href="#/me" class="dr-me">${avatar(u)}<span><b>${esc(u.name)}</b><small>${t('role_' + u.role)}</small></span></a><button class="dr-x" data-act="menu-close" aria-label="${t('close')}">×</button></div>
       <div class="dr-sec">${t('home_modules')}</div><div class="grid mods dr-grid">${mods.filter(m => !m.staff).map(m => modTile(u, m, b)).join('')}</div>
       ${mods.some(m => m.staff) ? `<div class="dr-sec">${t('nav_admin')}</div><div class="grid mods dr-grid">${mods.filter(m => m.staff).map(m => modTile(u, m, b)).join('')}</div>` : ''}
-      <a class="dr-link" href="#/me">${ic('pen')} ${t('mod_me')}</a></aside></div>`;
+      <a class="dr-link" href="#/me">${ic('pen')} ${t('mod_me')}</a>
+      <button type="button" class="dr-link" data-act="idea">💬 ${t('ib_send')}</button>
+      ${S.isAdmin(u) ? `<a class="dr-link" href="#/ideas">📥 ${t('ib_inbox')}${S.ideasList().filter(f => !f.done).length ? ` <i class="tb">${S.ideasList().filter(f => !f.done).length}</i>` : ''}</a>` : `<a class="dr-link" href="#/ideas">📨 ${t('ib_mine')}</a>`}</aside></div>`;
 }
 
 // ---------- home slides: the app's own content plus the admin's slides (fanshop, press, news) ----------
@@ -403,6 +405,8 @@ function homeSlides(u) {
     <div class="sl-rank">${tt.slice(0, 3).map((r, i) => `<span><i>${i + 1}</i>${esc(r.name)}<b>${r.points}</b></span>`).join('')}</div>${mi >= 0 ? `<span class="sl-sub">${t('sl_your_rank', { n: mi + 1 })}</span>` : ''}`));
   const iq = S.iqLeague(0);
   out.push(slide('iq', '#/games', `<span class="sl-kick">${t('iq_league')}</span>${iq.length ? `<div class="sl-rank">${iq.slice(0, 3).map((r, i) => `<span><i>${i + 1}</i>${esc(r.name)}<b>${r.points}</b></span>`).join('')}</div>` : `<span class="sl-big-ic">${ic('bulb')}</span>`}<span class="sl-cta">${t('sl_cta_play')} ›</span>`));
+  const dr = duelRank();
+  if (dr.length >= 2) out.push(slide('duel', '#/games/league', `<span class="sl-kick">${t('du_rank')}</span><div class="sl-rank">${dr.slice(0, 3).map((r, i) => `<span><i>${i + 1}</i>${esc(r.u.name)}<b>${money(r.mv, locale())}</b></span>`).join('')}</div><span class="sl-cta">${t('sl_cta_play')} ›</span>`));
   // graphics studio, fanshop, club website
   out.push(slide('studio', '#/share', `<span class="sl-kick">${t('mod_share')}</span><span class="sl-big-ic">${svg(ICONS.share)}</span><b class="sl-title">${t('sl_studio_t')}</b><span class="sl-cta">${t('sl_cta_make')} ›</span>`));
   out.push(slide('shop', CLUB.links.shop, `<span class="sl-kick">FANSHOP</span>${crestImg}<b class="sl-title">${t('sl_shop_t')}</b><span class="sl-sub">${t('sl_shop_s')}</span><span class="sl-cta">${t('sl_cta_shop')} ›</span>`, true));
@@ -500,6 +504,91 @@ function installCard() {
   const body = installEvt ? `<button class="btn primary sm" data-act="install">${t('install_now')}</button>`
     : isIOS() ? `<small>${t('install_ios')}</small>` : `<small>${t('install_other')}</small>`;
   return `<section class="card install"><span class="inst-ic"><img src="assets/icon-192.png" alt="" width="44" height="44"></span><div class="grow"><b>${t('install_title')}</b>${body}</div><button class="x" data-act="install-hide" aria-label="${t('close')}">✕</button></section>`;
+}
+
+// ---------- welcome tour (first time on this phone): what the app does, add to home screen, notifications ----------
+let tourStep = 0;
+const showTour = () => !S.pref('tour-done') && (!S.isDemo() || S.pref('tour-demo'));
+function tourSteps() {
+  const out = ['hi'];
+  if (!standalone()) out.push('install');
+  const sup = S.pushSupport();
+  if (sup !== 'no' && !(typeof Notification !== 'undefined' && Notification.permission === 'granted')) out.push('push');
+  return out;
+}
+function tourHTML(u) {
+  const steps = tourSteps(); tourStep = Math.min(tourStep, steps.length - 1);
+  const k = steps[tourStep], last = tourStep === steps.length - 1, sup = S.pushSupport();
+  const body = k === 'hi' ? `<img class="tour-crest" src="${CLUB.crest}" alt="" width="72" height="74"><h2>${t('tour_hi', { name: esc(u.name.split(' ')[0]) })}</h2><p>${t('tour_hi_d')}</p>
+      <ul class="tour-list">${[['cal', 'tour_f_cal'], ['msg', 'tour_f_msg'], ['tips', 'tour_f_tips'], ['games', 'tour_f_games']].map(([i, x]) => `<li><span class="ti">${svg(ICONS[i])}</span><span>${t(x)}</span></li>`).join('')}</ul>`
+    : k === 'install' ? `<img class="tour-crest" src="assets/icon-192.png" alt="" width="72" height="72"><h2>${t('install_title')}</h2><p>${t('tour_install_d')}</p>
+      ${installEvt ? `<button class="btn primary block" data-act="install">${t('install_now')}</button>` : `<p class="tour-how">${isIOS() ? t('install_ios') : t('install_other')}</p>`}`
+    : `<span class="tour-bell">${ic('bell')}</span><h2>${t('push_title')}</h2><p>${t('tour_push_d')}</p>
+      ${sup === 'ios-install' ? `<p class="tour-how">${t('push_ios')}</p>` : sup === 'denied' ? `<p class="tour-how">${t('push_denied')}</p>` : `<button class="btn primary block" data-act="tour-push">${t('push_turn_on')}</button>`}`;
+  return `<div class="tour" role="dialog" aria-modal="true"><div class="tour-card">${body}
+    <div class="tour-dots">${steps.map((_, i) => `<i class="${i === tourStep ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="tour-btns"><button class="btn ghost" data-act="tour-skip">${t('tour_skip')}</button><button class="btn ${k === 'push' ? '' : 'primary'}" data-act="tour-next">${last ? t('tour_go') : t('tour_next')} ›</button></div></div></div>`;
+}
+
+// ---------- first steps card on home (until all done or closed) ----------
+function firstStepsCard(u) {
+  if (S.pref('steps-done')) return '';
+  const st = S.firstSteps(u); if (!st.length) return '';
+  const n = st.filter(x => x.done).length, all = n === st.length;
+  return `<section class="card fs-card"><div class="fs-h"><b>${all ? t('fs_all') : t('fs_title')}</b><small>${n}/${st.length}</small><button class="x" data-act="steps-hide" aria-label="${t('close')}">×</button></div>
+    <i class="fs-bar"><span style="width:${Math.round(n / st.length * 100)}%"></span></i>
+    ${all ? `<p class="small">${t('fs_all_d')}</p>` : `<div class="fs-list">${st.map(x => x.done ? `<span class="fs-i done">✓ ${t('fs_' + x.k)}</span>` : `<a class="fs-i" href="${x.href}"><i></i>${t('fs_' + x.k)}<span class="chev">›</span></a>`).join('')}</div><p class="small muted">${t('fs_hint')}</p>`}</section>`;
+}
+
+// ---------- approving: the fussball.de squad name that fits, and everyone at once ----------
+function squadGuess(x) {
+  const taken = new Set(S.users().map(u => u.name));
+  const fb = S.seasonStats().filter(r => !taken.has(r.name) || r.name === x.name);
+  const guess = fb.find(r => r.name.toLowerCase() === x.name.toLowerCase()) || fb.find(r => r.name.toLowerCase().split(' ').some(w => w.length > 2 && x.name.toLowerCase().includes(w)));
+  return { fb, guess };
+}
+function approveAllSheet() {
+  const list = S.pendingUsers().map(x => { const { guess } = squadGuess(x); return { x, name: guess ? guess.name : x.name, role: guess ? 'player' : 'member' }; });
+  sheet(`<h3>${t('approve_all', { n: list.length })}</h3><p class="small muted">${t('approve_all_d')}</p>
+    <section class="card list">${list.map((r, i) => `<div class="row">${avatar(r.x, 'sm')}<span class="grow"><b>${esc(r.name)}</b>${r.name !== r.x.name ? `<small>${esc(r.x.name)}</small>` : ''}</span>
+      <select data-i="${i}">${['member', 'player'].map(v => `<option value="${v}" ${v === r.role ? 'selected' : ''}>${t('role_' + v)}</option>`).join('')}</select></div>`).join('')}</section>${btns('aall')}`, el => {
+    $('#aall', el).textContent = t('approve_all_ok');
+    $('#aall', el).onclick = () => {
+      el.querySelectorAll('select[data-i]').forEach(sel => { const r = list[+sel.dataset.i]; S.approve(r.x.id, { role: sel.value, plays: false, name: r.name, num: r.x.num || '', pos: 'MF' }); });
+      closeSheet(); toast(t('approved_n', { n: list.length }));
+    };
+  });
+}
+
+// ---------- Düello club ranking: market value, then XP ----------
+function duelRank() {
+  return S.users().filter(x => x.role !== 'pending').map(x => ({ u: x, d: S.duelOf(x.id) })).filter(r => r.d.xp > 0)
+    .map(r => ({ ...r, lv: duelLevel(r.d.xp), mv: marketValue(r.d) })).sort((a, b) => b.mv - a.mv || b.d.xp - a.d.xp);
+}
+function duelRankCard(u) {
+  const rows = duelRank(), mi = rows.findIndex(r => r.u.id === u.id);
+  const row = (r, i) => `<div class="row ${r.u.id === u.id ? 'me' : ''}"><span class="rank">${i + 1}</span>${avatar(r.u, 'sm')}<span class="grow">${esc(r.u.name)}<small>${t('du_lvl', { n: r.lv })}</small></span><b>${money(r.mv, locale())}</b></div>`;
+  return `<div class="sec-t">${t('du_rank')}</div><section class="card list league">${rows.length ? rows.slice(0, 10).map(row).join('') + (mi >= 10 ? row(rows[mi], mi) : '') : `<div class="row muted">${t('du_rank_empty')}</div>`}</section>
+    <p class="small muted">${t('du_rank_hint')}</p>`;
+}
+
+// ---------- ideas and bug reports ----------
+function ideaSheet() {
+  let kind = 'idea';
+  sheet(`<h3>${t('ib_send')}</h3><p class="small muted">${t('ib_intro')}</p>
+    <div class="seg" id="fbk">${['idea', 'bug'].map(k => `<button type="button" class="${k === kind ? 'on' : ''}" data-v="${k}">${t('ib_' + k)}</button>`).join('')}</div>
+    <label class="fld"><textarea id="fbt" rows="5" maxlength="1000" placeholder="${t('ib_ph')}"></textarea></label>${btns('fbok')}`, el => {
+    $('#fbk', el).onclick = e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; kind = v; el.querySelectorAll('#fbk button').forEach(x => x.classList.toggle('on', x.dataset.v === v)); };
+    $('#fbok', el).textContent = t('send');
+    $('#fbok', el).onclick = () => { if (!S.sendIdea(kind, $('#fbt', el).value)) return; closeSheet(); toast(t('ib_thanks')); };
+  });
+}
+function viewIdeas(_, u) {
+  const admin = S.isAdmin(u), list = S.ideasList().filter(f => admin || f.uid === u.id);
+  const item = f => `<div class="row col fb-item ${f.done ? 'done' : ''}"><small class="muted">${f.kind === 'bug' ? '🐞 ' + t('ib_bug') : '💡 ' + t('ib_idea')} · ${admin ? esc(f.name) + ' · ' : ''}${fmtDate(f.at.slice(0, 10), { day: 'numeric', month: 'short' })}</small><p>${esc(f.text)}</p>
+    ${admin ? `<button class="btn sm" data-act="ib-done" data-id="${f.id}" data-v="${f.done ? '0' : '1'}">${f.done ? t('ib_reopen') : '✓ ' + t('ib_done')}</button>` : f.done ? `<small class="ok-t">✓ ${t('ib_seen')}</small>` : ''}</div>`;
+  return `<button class="btn primary block" data-act="idea">💬 ${t('ib_send')}</button>
+    <section class="card list">${list.length ? list.map(item).join('') : `<div class="row muted">${t('ib_none')}</div>`}</section>`;
 }
 
 // ---------- calendar ----------
@@ -1258,7 +1347,7 @@ function viewGames(tab, u) {
   const admin = S.isAdmin(u), lang = getLang();
   tab = ['league', 'mine'].includes(tab) ? tab : 'play';
   const nav = tabsNav('games', tab === 'play' ? '' : tab, [['', t('g_tab_play')], ['league', t('g_tab_league')], ['mine', t('g_tab_mine')]]);
-  if (tab === 'league') return nav + iqLeagueCard(u) + (admin ? adminGames() : '');
+  if (tab === 'league') return nav + iqLeagueCard(u) + duelRankCard(u) + (admin ? adminGames() : '');
   if (tab === 'mine') {
     const dp = S.duelOf(u.id), lv = duelLevel(dp.xp), a0 = duelXpAt(lv), a1 = duelXpAt(lv + 1);
     return nav + `<section class="card g-lv"><b>${t('du_lvl', { n: lv })}</b><small>${dp.xp - a0} / ${a1 - a0} XP</small><i><span style="width:${Math.round((dp.xp - a0) / (a1 - a0) * 100)}%"></span></i><small class="muted">${t('iq_xp_note')}</small></section>
@@ -1350,7 +1439,7 @@ function viewPlayers(_, u) {
     }).join('')}</section>`).join('')}`;
 }
 
-const pendingList = () => { const p = S.pendingUsers(); return p.length ? `<div class="sec-t">${t('pending_list')} · ${p.length}</div><section class="card list">${p.map(x => `<div class="row">${avatar(x, 'sm')}<span class="grow"><b>${esc(x.name)}</b>${x.num ? `<small>#${x.num}</small>` : ''}</span><button class="btn sm primary" data-act="approve" data-id="${x.id}">${t('approve')}</button></div>`).join('')}</section>` : ''; };
+const pendingList = () => { const p = S.pendingUsers(); return p.length ? `<div class="sec-t">${t('pending_list')} · ${p.length}</div>${p.length > 1 ? `<button class="btn primary block" data-act="approve-all">${ic('check')} ${t('approve_all', { n: p.length })}</button>` : ''}<section class="card list">${p.map(x => `<div class="row">${avatar(x, 'sm')}<span class="grow"><b>${esc(x.name)}</b>${x.num ? `<small>#${x.num}</small>` : ''}</span><button class="btn sm primary" data-act="approve" data-id="${x.id}">${t('approve')}</button></div>`).join('')}</section>` : ''; };
 const invitedList = () => { const inv = S.invites(); return inv.length ? `<div class="sec-t">${t('invites_pending')}</div><section class="card list">${inv.map(i => `<div class="row"><span class="av sm av-pending">✉</span><span class="grow"><b>${esc(i.name)}</b><small>${esc(i.email)} · ${t('role_' + i.role)}${i.plays ? ' · ' + t('also_plays') : ''}</small></span></div>`).join('')}</section>` : ''; };
 // ---------- members and fees (board) ----------
 let onlyOpen = false;
@@ -1649,9 +1738,7 @@ function qrSheet() {
 }
 function approveSheet(id) {
   const x = S.user(id); if (!x) return;
-  const taken = new Set(S.users().map(u => u.name));
-  const fb = S.seasonStats().filter(r => !taken.has(r.name) || r.name === x.name);
-  const guess = fb.find(r => r.name.toLowerCase() === x.name.toLowerCase()) || fb.find(r => r.name.toLowerCase().split(' ').some(w => w.length > 2 && x.name.toLowerCase().includes(w)));
+  const { fb, guess } = squadGuess(x);
   sheet(`<h3>${t('approve')}: ${esc(x.name)}</h3>
     ${fb.length ? `<label class="fld"><span>${t('fb_name')}</span><select id="afb"><option value="">${t('fb_none')}</option>${fb.map(r => `<option ${guess === r ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>` : ''}
     <label class="fld"><span>${t('name')}</span><input id="anm" maxlength="50" value="${esc(guess ? guess.name : x.name)}"></label>
@@ -1791,6 +1878,13 @@ document.addEventListener('click', ev => {
     case 'push-off': S.disablePush().then(() => { pushOn = false; render(); }); break;
     case 'push-hide': S.setPref('push-hidden', '1'); render(); break;
     case 'install-hide': S.setPref('install-hidden', '1'); render(); break;
+    case 'tour-next': if (tourStep >= tourSteps().length - 1) { S.setPref('tour-done', '1'); tourStep = 0; } else tourStep++; render(); break;
+    case 'tour-skip': S.setPref('tour-done', '1'); tourStep = 0; render(); break;
+    case 'tour-push': b.disabled = true; S.enablePush().then(() => { pushOn = true; toast(t('push_on')); }).catch(() => toast(t('push_denied'))).finally(() => { S.setPref('tour-done', '1'); tourStep = 0; render(); }); break;
+    case 'steps-hide': S.setPref('steps-done', '1'); render(); break;
+    case 'approve-all': approveAllSheet(); break;
+    case 'idea': $('#drawer')?.classList.remove('open'); ideaSheet(); break;
+    case 'ib-done': S.setIdeaDone(b.dataset.id, b.dataset.v !== '0'); render(); break;
     case 'share-app': { const d = { title: 'TTSC Buchen', text: t('share_text'), url: location.origin + location.pathname };
       if (navigator.share) navigator.share(d).catch(() => {}); else navigator.clipboard?.writeText(d.url).then(() => toast(t('link_copied'))); break; }
     case 'switch': S.logout(); loginStep = 'email'; location.hash = '#/'; break;

@@ -3,6 +3,7 @@
 
 const TXT = {
   tr: {
+    joinReq: 'Yeni katılım isteği', joinReqBody: '{name} uygulamaya katılmak istiyor.', joinReqN: '{n} kişi uygulamaya katılmak istiyor.', fbIdea: '💡 Yeni öneri', fbBug: '🐞 Hata bildirildi', fbBody: '{name} bir mesaj gönderdi.', 
     storyClub: 'Kulüpten yeni bir story var', 
     story: '{name} yeni bir story paylaştı', storyBody: 'Kulübün story\'lerine bak.', storyReport: 'Bir story bildirildi', storyReportBody: '{name} adlı kişinin story\'si uygunsuz diye bildirildi.', 
     awards: 'Sezon ödülleri açıklandı!', awardsBody: 'Gol kralı, maçın oyuncusu, tahmin şampiyonu… Kazananlara bak.', 
@@ -14,6 +15,7 @@ const TXT = {
     iqWeek: 'Futbol zekası ligi', iqWeekBody: 'Geçen haftanın birincisi: {name} ({points} puan). Yeni hafta başladı!', iqWeekWin: 'Geçen haftanın birincisi sensin ({points} puan)! Yeni hafta başladı.', tipRemind: 'Tahminini yaptın mı?', tipRemindBody: '{event} · {when}. Skor tahminin bekleniyor.', tipPts: 'Tahminin {tip}: +{pts} puan.', tipZero: 'Tahminin {tip}: bu sefer puan yok.', tipWeek: 'Tahmin oyunu', tipWeekBody: 'Geçen haftanın en iyi tahmincisi: {name} ({points} puan).', tipWeekWin: 'Geçen haftanın en iyi tahmincisi sensin ({points} puan)!', task: 'Yeni görev: {title}', taskBody: 'Hocandan yeni bir görev var.', rate: 'Maç bitti: {score}', rateBody: 'Oyuncuları puanla, maçın oyuncusu senin oylarınla belli olacak.',
   },
   de: {
+    joinReq: 'Neue Beitrittsanfrage', joinReqBody: '{name} möchte der App beitreten.', joinReqN: '{n} Personen möchten der App beitreten.', fbIdea: '💡 Neue Idee', fbBug: '🐞 Fehler gemeldet', fbBody: '{name} hat dir geschrieben.', 
     storyClub: 'Neue Story vom Verein', 
     story: '{name} hat eine Story geteilt', storyBody: 'Schau dir die Vereins-Storys an.', storyReport: 'Eine Story wurde gemeldet', storyReportBody: 'Die Story von {name} wurde als unpassend gemeldet.', 
     awards: 'Die Saison-Awards sind da!', awardsBody: 'Torschützenkönig, Spieler der Saison, Tippkönig … Schau dir die Sieger an.', 
@@ -25,6 +27,7 @@ const TXT = {
     iqWeek: 'Fußball-IQ-Liga', iqWeekBody: 'Sieger letzte Woche: {name} ({points} Punkte). Die neue Woche läuft!', iqWeekWin: 'Du hast letzte Woche gewonnen ({points} Punkte)! Die neue Woche läuft.', tipRemind: 'Schon getippt?', tipRemindBody: '{event} · {when}. Dein Tipp fehlt noch.', tipPts: 'Dein Tipp {tip}: +{pts} Punkte.', tipZero: 'Dein Tipp {tip}: diesmal keine Punkte.', tipWeek: 'Tippspiel', tipWeekBody: 'Bester Tipper letzte Woche: {name} ({points} Punkte).', tipWeekWin: 'Du warst letzte Woche der beste Tipper ({points} Punkte)!', task: 'Neue Aufgabe: {title}', taskBody: 'Dein Trainer hat dir eine Aufgabe gegeben.', rate: 'Abpfiff: {score}', rateBody: 'Bewerte die Spieler – deine Stimmen entscheiden den Spieler des Spiels.',
   },
   en: {
+    joinReq: 'New join request', joinReqBody: '{name} wants to join the app.', joinReqN: '{n} people want to join the app.', fbIdea: '💡 New idea', fbBug: '🐞 Bug reported', fbBody: '{name} sent you a message.', 
     storyClub: 'New story from the club', 
     story: '{name} shared a story', storyBody: 'Have a look at the club stories.', storyReport: 'A story was reported', storyReportBody: 'The story by {name} was reported as inappropriate.', 
     awards: 'The season awards are out!', awardsBody: 'Top scorer, player of the season, prediction champion … See the winners.', 
@@ -36,6 +39,7 @@ const TXT = {
     iqWeek: 'Football IQ league', iqWeekBody: 'Last week\'s winner: {name} ({points} points). A new week has started!', iqWeekWin: 'You won last week ({points} points)! A new week has started.', tipRemind: 'Made your prediction?', tipRemindBody: '{event} · {when}. Your score prediction is missing.', tipPts: 'Your tip {tip}: +{pts} points.', tipZero: 'Your tip {tip}: no points this time.', tipWeek: 'Prediction game', tipWeekBody: "Last week's best predictor: {name} ({points} points).", tipWeekWin: 'You were the best predictor last week ({points} points)!', task: 'New task: {title}', taskBody: 'Your coach has given you a task.', rate: 'Full time: {score}', rateBody: 'Rate the players – your votes pick the player of the match.',
   },
   fr: {
+    joinReq: 'Nouvelle demande', joinReqBody: '{name} veut rejoindre l’app.', joinReqN: '{n} personnes veulent rejoindre l’app.', fbIdea: '💡 Nouvelle idée', fbBug: '🐞 Bug signalé', fbBody: '{name} t’a écrit.', 
     storyClub: 'Nouvelle story du club', 
     story: '{name} a partagé une story', storyBody: 'Regarde les stories du club.', storyReport: 'Une story a été signalée', storyReportBody: 'La story de {name} a été signalée.', 
     awards: 'Les trophées de la saison sont là !', awardsBody: 'Meilleur buteur, homme de la saison, roi du prono … Découvre les gagnants.', 
@@ -188,6 +192,17 @@ export function plan({ type, rows = [], profiles, events = [], rsvps = [], today
   if (type === 'story_reports') for (const r of rows)
     for (const p of profiles.filter(x => x.role === 'admin'))
       push(p, tx(p.lang, 'storyReport'), tx(p.lang, 'storyReportBody', { name: r.author || '' }), '#/story/' + r.story_id, 'story-report');
+
+  // someone asked to join (not invited, so role 'pending'): the admins approve on the members page
+  if (type === 'profiles') {
+    const req = rows.filter(r => r.role === 'pending');
+    if (req.length) for (const p of profiles.filter(x => x.role === 'admin'))
+      push(p, tx(p.lang, 'joinReq'), req.length === 1 ? tx(p.lang, 'joinReqBody', { name: req[0].name || '' }) : tx(p.lang, 'joinReqN', { n: req.length }), '#/members', 'join');
+  }
+  // an idea or a bug report: only who and what kind, never the text
+  if (type === 'feedback') for (const f of rows)
+    for (const p of profiles.filter(x => x.role === 'admin' && x.id !== f.user_id))
+      push(p, tx(p.lang, f.kind === 'bug' ? 'fbBug' : 'fbIdea'), tx(p.lang, 'fbBody', { name: f.name || '' }), '#/ideas', 'feedback');
 
   // test from the database workflow: only the admins
   if (type === 'test') for (const p of profiles.filter(x => x.role === 'admin'))

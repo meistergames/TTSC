@@ -196,3 +196,9 @@ do $$ begin
   perform cron.schedule('ttsc-story-clean', '17 * * * *', 'select public.story_clean()');
 exception when others then raise notice 'pg_cron not available: %', sqlerrm; end $$;
 
+
+-- new join requests (someone signed in who was not invited) and ideas/bug reports: a push to the admins
+drop trigger if exists profiles_notify on public.profiles;
+create trigger profiles_notify after insert on public.profiles referencing new table as new_rows for each statement execute function public.notify_hook();
+drop trigger if exists feedback_notify on public.feedback;
+create trigger feedback_notify after insert on public.feedback referencing new table as new_rows for each statement execute function public.notify_hook();

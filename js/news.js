@@ -2,6 +2,9 @@
 // who(u, S): who the news is for (null = everyone in the club). A slide shows for 21 days, until the person taps it.
 // Texts in all four languages; keep the title short (one line on a phone).
 export const NEWS = [
+  { id: 'ilk-adimlar', date: '2026-12-22', icon: '🚀', c: '#C8102E', link: '#/',
+    title: { tr: 'İlk adımlar ve öneri kutusu', de: 'Erste Schritte und Ideenbox', en: 'First steps and idea box', fr: 'Premiers pas et boîte à idées' },
+    sub: { tr: 'Ana sayfada ilk adımların ve yeni bir rozet. Menüden öneri veya hata gönderebilirsin. Oyunlar → Lig’de Düello kulüp sıralaması.', de: 'Erste Schritte auf der Startseite mit neuem Abzeichen. Ideen und Fehler schickst du über das Menü. Unter Spiele → Liga: das Düello-Vereinsranking.', en: 'First steps on home with a new badge. Send ideas and bugs from the menu. Games → League: the Düello club ranking.', fr: 'Premiers pas sur l’accueil avec un nouveau badge. Idées et bugs depuis le menu. Jeux → Ligue : le classement Düello du club.' } },
   { id: 'iq-yeni', date: '2026-12-22', icon: '🧠', c: '#0E6E86', link: '#/games',
     title: { tr: 'Zekâ oyunları yenilendi', de: 'Fußballintelligenz neu', en: 'Football-IQ games renewed', fr: 'Jeux d’intelligence renouvelés' },
     sub: { tr: 'Yeni görünüm, sesler ve XP: her oyun seviyeni yükseltir. Oyunlar ekranı da artık üç sekmede.', de: 'Neuer Look, Sounds und XP: jedes Spiel bringt dein Level voran. Der Spiele-Bildschirm hat jetzt drei Tabs.', en: 'New look, sounds and XP: every game raises your level. The games screen now has three tabs.', fr: 'Nouveau look, sons et XP : chaque partie fait monter ton niveau. L’écran des jeux a maintenant trois onglets.' } },

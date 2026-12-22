@@ -102,6 +102,7 @@ const check = (c, m) => { if (!c) errors.push('FAIL: ' + m); };
 const browser = await chromium.launch();
 async function person(email) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('ttsc-pref-tour-done', '1'); } catch (e) { /* ignore */ } }); // the welcome tour is for real first visits
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(email + ': ' + e.message));
   page.on('dialog', d => d.accept());
