@@ -143,6 +143,10 @@ export function open(u) {
   const kd = e => { if (e.key === 'Escape') { st.game ? menu() : close(); return; } keys[e.code] = true; if (st.game && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); };
   const ku = e => { keys[e.code] = false; };
   document.addEventListener('keydown', kd); document.addEventListener('keyup', ku);
+  // phones treat a quick second tap as "zoom in" (and two fingers as pinch-zoom): not during a match
+  let lastTouch = 0;
+  el.addEventListener('touchend', e => { const now = Date.now(); if (st.game && now - lastTouch < 400) e.preventDefault(); lastTouch = now; }, { passive: false });
+  ['gesturestart', 'gesturechange', 'dblclick'].forEach(ev => el.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 
   // the look I wear: club colours unless I picked something from the locker
   const myKit = prof => { const sh = CR.gearOf(prof, 'shoe'), bd = CR.gearOf(prof, 'band');
