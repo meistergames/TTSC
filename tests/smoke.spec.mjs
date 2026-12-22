@@ -70,7 +70,7 @@ await shot('05-player-home');
 for (const h of ['players', 'members', 'building']) check(await locked(h), 'player locked out of ' + h);
 // the coach's running task: the player enters his kilometres
 check(tl.includes('#/tasks'), 'player has the tasks tile');
-await go('games'); check(await page.locator('.league .row').count() >= 1, 'football-IQ league on the games screen');
+await go('games/league'); check(await page.locator('.league .row').count() >= 1, 'football-IQ league on the games screen');
 // live score: a running match (as the server writes it from the fussball.de ticker) shows on home and the match page
 const liveId = await page.evaluate(async () => {
   const S = await import(new URL('js/store.js', location.href).href);
@@ -157,7 +157,7 @@ await page.locator('.card.tip:not(.done) [data-act="tip-step"][data-d="1"]').fir
 await page.locator('.card.tip:not(.done) [data-act="tip-step"][data-d="1"]').nth(1).click();
 await page.locator('.card.tip:not(.done) [data-act="tip-save"]').first().click(); await page.waitForTimeout(100);
 check((await page.locator('.card.tip:not(.done)').first().innerText()).includes('1:1'), 'my tip is saved');
-check(await page.locator('.card.tip.done .tip-dist').count() >= 1, 'played matches show how everyone tipped');
+check(await page.locator('.tip.done .tip-dist').count() >= 1, 'played matches show how everyone tipped');
 await shot('05t-tips');
 await go('tips/table'); check(await page.locator('.league .row').count() >= 3, 'prediction table has rows');
 await go('tips/bonus'); check(await page.locator('[data-act="bonus-new"]').count() === 0, 'player cannot add bonus questions');
@@ -178,7 +178,7 @@ check(await page.locator('.hello').count() === 1, 'back from a module tab goes t
 await go('ev/' + await page.evaluate(() => location.hash) + 'x'); // unknown event still has a back arrow
 await go('cal'); await page.locator('a.ev-main').first().click(); await page.waitForTimeout(80); await page.click('[data-act="back"]'); await page.waitForTimeout(80);
 check(page.url().endsWith('#/cal'), 'back from a match goes to the calendar');
-await go('games'); check(await page.locator('.tile-m.game').count() === 8, 'eight games in the game corner (four football-intelligence games)'); await shot('07b-games-full');
+await go('games'); check(await page.locator('.tile-m.game').count() === 4 && await page.locator('.g-mini').count() === 4, 'four football-intelligence games and four other games in the game corner'); await shot('07b-games-full');
 // a football-intelligence game opens inside the app, loads nothing from other sites, and its result reaches the profile
 foreign.length = 0;
 await page.click('[data-act="play"][data-g="omuz"]'); await page.waitForSelector('.play-o iframe');
@@ -190,7 +190,7 @@ await page.waitForTimeout(150);
 await page.evaluate(() => window.postMessage({ source: 'ttsc-games', game: 'omuz', level: 'easy', score: 9999, accuracy: 100 }, location.origin)); // not from the game: ignored
 await page.click('[data-act="play-close"]'); await page.waitForTimeout(120);
 check(await page.locator('.play-o').count() === 0, 'game overlay closes');
-check((await page.locator('.iq-card').innerText()).includes('70%'), 'game result shows in my football intelligence');
+await go('games/mine'); check((await page.locator('.iq-card').innerText()).includes('70%'), 'game result shows in my football intelligence');
 await go('p/p8'); check((await page.locator('.iq-card').innerText()).includes('70%') && !(await page.locator('.iq-card').innerText()).includes('9999'), 'own profile shows the game result, forged message ignored');
 for (const [g, n] of [['sonkare', 'son-kare'], ['kornokta', 'kor-nokta'], ['taktik-karar', 'taktik']]) {
   await go('games'); await page.click(`[data-act="play"][data-g="${g}"]`); await page.waitForSelector('.play-o iframe');
@@ -255,7 +255,7 @@ await go('building/bookings'); await shot('12-bookings');
 await as('b1');
 await go('members'); check(await page.locator('select[data-act-change="role"]').count() > 0, 'admin sees roles');
 await go('p/p1'); check(await page.locator('.iq-card').count() === 1 && !(await page.locator('.view').innerText()).includes('Secret coach note'), 'admin sees game results, not coach notes');
-await go('games'); check((await page.locator('[data-act="game-add"]').count()) === 1, 'admin can add his own games');
+await go('games/league'); check((await page.locator('[data-act="game-add"]').count()) === 1, 'admin can add his own games');
 // the newest match may still be inside its 3-day rating window (depends on the weekday): take the first one with a result
 for (let k = 0; k < 3; k++) { await go('cal'); await page.click('[data-act="cal-tab"][data-v="past"]'); await page.click('[data-act="cal-type"][data-v="match"]'); await page.locator('.ev-match a.ev-main').nth(k).click(); await page.waitForTimeout(300); if (await page.locator('.card.motm').count()) break; }
 check(await page.locator('.card.motm').count() === 1 && (await page.locator('.view').innerText()).includes('Ø'), 'past match: player of the match and the ratings table for the admin');
