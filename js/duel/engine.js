@@ -60,7 +60,7 @@ export function step(s, inputs, sport) {
     p.jumpHeld = !!inp.j;
     if (inp.k && p.kickT <= 0) { p.kickT = KICK_T; p.hit = false; s.event = 'kick'; }
     if (p.kickT > 0) p.kickT -= dt;
-    p.vy += G * dt; p.x += p.vx * dt; const prevBottom = p.y + p.r + f.footH; p.y += p.vy * dt;
+    p.vy += G * p.mods.jump * dt; p.x += p.vx * dt; const prevBottom = p.y + p.r + f.footH; p.y += p.vy * dt;
     const floor = f.ground - f.footH - p.r;
     p.onGround = false;
     if (p.y >= floor) { p.y = floor; p.vy = 0; p.onGround = true; }
