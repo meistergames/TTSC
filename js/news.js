@@ -2,6 +2,9 @@
 // who(u, S): who the news is for (null = everyone in the club). A slide shows for 21 days, until the person taps it.
 // Texts in all four languages; keep the title short (one line on a phone).
 export const NEWS = [
+  { id: 'iq-yeni', date: '2026-12-22', icon: '🧠', c: '#0E6E86', link: '#/games',
+    title: { tr: 'Zekâ oyunları yenilendi', de: 'Fußballintelligenz neu', en: 'Football-IQ games renewed', fr: 'Jeux d’intelligence renouvelés' },
+    sub: { tr: 'Yeni görünüm, sesler ve XP: her oyun seviyeni yükseltir. Oyunlar ekranı da artık üç sekmede.', de: 'Neuer Look, Sounds und XP: jedes Spiel bringt dein Level voran. Der Spiele-Bildschirm hat jetzt drei Tabs.', en: 'New look, sounds and XP: every game raises your level. The games screen now has three tabs.', fr: 'Nouveau look, sons et XP : chaque partie fait monter ton niveau. L’écran des jeux a maintenant trois onglets.' } },
   { id: 'duello-kariyer', date: '2026-12-21', icon: '🏆', c: '#B8861B', link: '#/games',
     title: { tr: 'Düello: Kariyer ve dolap', de: 'Düello: Karriere und Spind', en: 'Düello: Career and locker', fr: 'Düello : carrière et vestiaire' },
     sub: { tr: 'Kreisklasse’den Bundesliga’ya yüksel, seviye atla, yeni ayakkabılar aç. Piyasa değerin ne kadar?', de: 'Von der Kreisklasse in die Bundesliga, Level aufsteigen, neue Schuhe freischalten. Wie hoch ist dein Marktwert?', en: 'Climb from the Kreisklasse to the Bundesliga, level up, unlock new boots. What’s your market value?', fr: 'De la Kreisklasse à la Bundesliga, monte de niveau, débloque des chaussures. Quelle est ta valeur ?' } },
