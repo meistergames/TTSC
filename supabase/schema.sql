@@ -752,3 +752,13 @@ create policy feedback_add on public.feedback for insert with check (public.is_c
 drop policy if exists feedback_done on public.feedback;
 create policy feedback_done on public.feedback for update using (public.is_admin()) with check (public.is_admin());
 grant select, insert, update on public.feedback to authenticated;
+
+-- fixed search path for the role helpers (database security advisor)
+alter function public.is_member() set search_path = public;
+alter function public.is_club() set search_path = public;
+alter function public.is_staff() set search_path = public;
+alter function public.is_coach() set search_path = public;
+alter function public.is_board() set search_path = public;
+alter function public.is_admin() set search_path = public;
+alter function public.guard_role() set search_path = public;
+alter function public.kickoff(public.events) set search_path = public;

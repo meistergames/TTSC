@@ -1124,7 +1124,12 @@ function seed() {
 export const hasAvatar = uid => !!(db.avatars || {})[uid];
 export function firstSteps(u = me()) {
   if (!u) return [];
+  const web = typeof window !== 'undefined' && typeof matchMedia === 'function';
+  const installed = web && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
+  const sup = web ? pushSupport() : 'no';
   return [
+    web && { k: 'install', done: installed, act: 'tour-again' },
+    sup !== 'no' && { k: 'push', done: typeof Notification !== 'undefined' && Notification.permission === 'granted', act: 'tour-again' },
     { k: 'photo', done: hasAvatar(u.id), href: '#/me' },
     can(u, 'tips') && { k: 'tip', done: (db.tips || []).some(x => x.uid === u.id), href: '#/tips' },
     can(u, 'games') && { k: 'iq', done: (db.games || []).some(g => g.pid === u.id), href: '#/games' },

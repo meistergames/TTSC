@@ -103,7 +103,7 @@ check(await page.locator('.pitch .pl').count() === 11, 'team of the week: eleven
 check(await page.locator('.home-main .tile-m, .home-side .tile-m').count() === 0 && await page.locator('.tabbar a, .tabbar button').count() === 5, 'modules moved to the bottom bar and the menu');
 await page.click('.tabbar [data-act="menu"]'); await page.waitForTimeout(400); check(await page.locator('.drawer.open .dr-grid .tile-m').count() >= 6, 'menu opens from the right with all modules');
 check(await page.locator('.fs-card .fs-i').count() >= 3 && await page.locator('.tour').count() === 0, 'first steps card on home, no welcome tour in the demo');
-await page.click('.drawer.open [data-act="idea"]'); await page.waitForSelector('#fbt'); await page.fill('#fbt', 'Mehr Taktikspiele bitte'); await page.click('#fbok'); await page.waitForTimeout(100);
+await page.click('.drawer.open a[href="#/ideas"]'); await page.waitForTimeout(300); await page.click('.view [data-act="idea"]'); await page.waitForSelector('#fbt'); await page.fill('#fbt', 'Mehr Taktikspiele bitte'); await page.click('#fbok'); await page.waitForTimeout(100);
 await go('ideas'); check((await page.locator('.view').innerText()).includes('Mehr Taktikspiele'), 'an idea is sent and listed');
 await go(''); await page.click('.tabbar [data-act="menu"]'); await page.waitForTimeout(400);
 await shot('05m-menu'); await page.click('.dr-x'); await page.waitForTimeout(300);
@@ -222,7 +222,8 @@ check(await page.locator('.play-o').count() === 0, 'back after closing does not 
 check(!foreign.length, 'no game loads anything from other sites: ' + [...new Set(foreign)].join(', '));
 await go('stats/team'); await page.waitForSelector('.league'); check((await page.locator('.league tr.us').innerText()).includes('TTSC'), 'league table highlights TTSC'); await shot('07d-league-full');
 await go('club'); check((await page.locator('.view').innerText()).includes('ttscbuchen.de') && (await page.locator('.view').innerText()).includes('@ttscbuchen'), 'club links'); await shot('07c-club');
-await go(''); check(await page.locator('.card.install').count() === 1, 'install hint on home');
+await go(''); check(await page.locator('.fs-card [data-act="tour-again"]').count() >= 1 && await page.locator('.card.install').count() === 0, 'install step in first steps, no separate install card');
+await page.click('.fs-card [data-act="steps-hide"]'); check(await page.locator('.card.install').count() === 1, 'install hint on home once first steps are closed');
 await page.click('[data-act="install-hide"]'); check(await page.locator('.card.install').count() === 0, 'install hint can be hidden');
 await go('home'); const rs = page.locator('[data-act="rsvp-no"]').first();
 if (await rs.count()) { await rs.click(); await page.locator('#rs .chip').first().click(); await page.click('#rok'); }

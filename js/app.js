@@ -261,12 +261,13 @@ function viewHome(_, u) {
         <h1 class="hello">${t('hello')}, ${esc(u.name.split(' ')[0])} 👋</h1>${heroLine(u, b)}</div></div>
       ${storyRow(u)}</section>`;
   const slides = homeSlides(u);
+  const steps = firstStepsCard(u);
   html += `<div class="home-grid"><div class="home-main">
     <section class="carousel"><div class="car-track">${slides.join('')}</div>
       <div class="car-dots">${slides.map((_, i) => `<i data-i="${i}"></i>`).join('')}</div></section>
     ${S.isAdmin(u) ? `<a class="car-admin" href="#/slides">${ic('pen')} ${t('slides_manage')}</a>` : ''}
-    ${upNext(u)}
-  </div><div class="home-side">` + firstStepsCard(u);
+    ${steps}${upNext(u)}
+  </div><div class="home-side">`;
   if (S.isAdmin(u) && S.pendingUsers().length) html += `<a class="card notice" href="#/members"><span class="dot"></span><b>${t('pending_n', { n: S.pendingUsers().length })}</b><span class="chev">›</span></a>`;
   if (S.isPlaying(u)) {
     const a = S.availability(u.id).s;
@@ -274,7 +275,7 @@ function viewHome(_, u) {
       <div class="seg">${['fit', 'limited', 'injured'].map(s => `<button class="${a === s ? 'on s-' + s : ''}" data-act="avail" data-v="${s}">${t('avail_' + s)}</button>`).join('')}</div></section>`;
     S.pendingSelf(u.id).slice(0, 1).forEach(e => { html += `<button class="card notice ghost" data-act="self" data-eid="${e.id}"><span class="notice-ic">${ic('pen')}</span><span class="grow"><b>${t('to_assess')}</b><small>${evIcon(e)} ${evTitle(e)} · ${fmtDate(e.date)}</small></span><span class="chev">›</span></button>`; });
   }
-  html += installCard() + pushCard(true) + `</div></div>`;
+  html += (steps ? '' : installCard() + pushCard(true)) + `</div></div>`;
   setTimeout(initCarousel);
   return html;
 }
@@ -296,8 +297,7 @@ function navBar(u, r) {
       <div class="dr-sec">${t('home_modules')}</div><div class="grid mods dr-grid">${mods.filter(m => !m.staff).map(m => modTile(u, m, b)).join('')}</div>
       ${mods.some(m => m.staff) ? `<div class="dr-sec">${t('nav_admin')}</div><div class="grid mods dr-grid">${mods.filter(m => m.staff).map(m => modTile(u, m, b)).join('')}</div>` : ''}
       <a class="dr-link" href="#/me">${ic('pen')} ${t('mod_me')}</a>
-      <button type="button" class="dr-link" data-act="idea">💬 ${t('ib_send')}</button>
-      ${S.isAdmin(u) ? `<a class="dr-link" href="#/ideas">📥 ${t('ib_inbox')}${S.ideasList().filter(f => !f.done).length ? ` <i class="tb">${S.ideasList().filter(f => !f.done).length}</i>` : ''}</a>` : `<a class="dr-link" href="#/ideas">📨 ${t('ib_mine')}</a>`}</aside></div>`;
+      <a class="dr-link" href="#/ideas">${ic('bulb')} ${t(S.isAdmin(u) ? 'ib_inbox' : 'ib_send')}${S.isAdmin(u) && S.ideasList().filter(f => !f.done).length ? ` <i class="tb">${S.ideasList().filter(f => !f.done).length}</i>` : ''}</a></aside></div>`;
 }
 
 // ---------- home slides: the app's own content plus the admin's slides (fanshop, press, news) ----------
@@ -537,7 +537,7 @@ function firstStepsCard(u) {
   const n = st.filter(x => x.done).length, all = n === st.length;
   return `<section class="card fs-card"><div class="fs-h"><b>${all ? t('fs_all') : t('fs_title')}</b><small>${n}/${st.length}</small><button class="x" data-act="steps-hide" aria-label="${t('close')}">×</button></div>
     <i class="fs-bar"><span style="width:${Math.round(n / st.length * 100)}%"></span></i>
-    ${all ? `<p class="small">${t('fs_all_d')}</p>` : `<div class="fs-list">${st.map(x => x.done ? `<span class="fs-i done">✓ ${t('fs_' + x.k)}</span>` : `<a class="fs-i" href="${x.href}"><i></i>${t('fs_' + x.k)}<span class="chev">›</span></a>`).join('')}</div><p class="small muted">${t('fs_hint')}</p>`}</section>`;
+    ${all ? `<p class="small">${t('fs_all_d')}</p>` : `<div class="fs-list">${st.map(x => x.done ? `<span class="fs-i done">✓ ${t('fs_' + x.k)}</span>` : (x.act ? `<button type="button" class="fs-i" data-act="${x.act}"><i></i>${t('fs_' + x.k)}<span class="chev">›</span></button>` : `<a class="fs-i" href="${x.href}"><i></i>${t('fs_' + x.k)}<span class="chev">›</span></a>`)).join('')}</div><p class="small muted">${t('fs_hint')}</p>`}</section>`;
 }
 
 // ---------- approving: the fussball.de squad name that fits, and everyone at once ----------
@@ -1882,6 +1882,7 @@ document.addEventListener('click', ev => {
     case 'tour-skip': S.setPref('tour-done', '1'); tourStep = 0; render(); break;
     case 'tour-push': b.disabled = true; S.enablePush().then(() => { pushOn = true; toast(t('push_on')); }).catch(() => toast(t('push_denied'))).finally(() => { S.setPref('tour-done', '1'); tourStep = 0; render(); }); break;
     case 'steps-hide': S.setPref('steps-done', '1'); render(); break;
+    case 'tour-again': S.setPref('tour-done', ''); S.setPref('tour-demo', S.isDemo() ? '1' : ''); tourStep = 1; render(); break;
     case 'approve-all': approveAllSheet(); break;
     case 'idea': $('#drawer')?.classList.remove('open'); ideaSheet(); break;
     case 'ib-done': S.setIdeaDone(b.dataset.id, b.dataset.v !== '0'); render(); break;
