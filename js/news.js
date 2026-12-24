@@ -2,6 +2,9 @@
 // who(u, S): who the news is for (null = everyone in the club). A slide shows for 21 days, until the person taps it.
 // Texts in all four languages; keep the title short (one line on a phone).
 export const NEWS = [
+  { id: 'ozel-gunler', date: '2026-12-24', icon: '🎄', c: '#C8102E', link: '#/gfx/fest', who: (u, S) => S.isStaff(u),
+    title: { tr: 'Özel gün görselleri', de: 'Grafiken für besondere Tage', en: 'Special-day graphics', fr: 'Visuels des jours spéciaux' },
+    sub: { tr: 'Görsel Stüdyo’da Noel, yılbaşı, bayramlar, Paskalya, kulüp yıldönümü ve doğum günü şablonları.', de: 'Im Grafik-Studio: Weihnachten, Neujahr, Bayram, Ostern, Vereinsjubiläum und Geburtstag.', en: 'In the graphics studio: Christmas, New Year, Eid, Easter, club anniversary and birthday.', fr: 'Dans le studio : Noël, Nouvel An, Aïd, Pâques, anniversaire du club et anniversaires.' } },
   { id: 'ilk-adimlar', date: '2026-12-22', icon: '🚀', c: '#C8102E', link: '#/',
     title: { tr: 'İlk adımlar ve öneri kutusu', de: 'Erste Schritte und Ideenbox', en: 'First steps and idea box', fr: 'Premiers pas et boîte à idées' },
     sub: { tr: 'Ana sayfada ilk adımların ve yeni bir rozet. Menüden öneri veya hata gönderebilirsin. Oyunlar → Lig’de Düello kulüp sıralaması.', de: 'Erste Schritte auf der Startseite mit neuem Abzeichen. Ideen und Fehler schickst du über das Menü. Unter Spiele → Liga: das Düello-Vereinsranking.', en: 'First steps on home with a new badge. Send ideas and bugs from the menu. Games → League: the Düello club ranking.', fr: 'Premiers pas sur l’accueil avec un nouveau badge. Idées et bugs depuis le menu. Jeux → Ligue : le classement Düello du club.' } },

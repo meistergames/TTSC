@@ -218,6 +218,139 @@ export function poster(canvas, o, { format = 'story', photo = null } = {}) {
   foot(ctx, W, H, story, R, o.line);
 }
 
+// ---------- GREETING: special days (Christmas, New Year, Bayram, Easter, club anniversary, birthday) ----------
+// o: { seed, theme: 'xmas'|'newyear'|'eid'|'easter'|'jubilee'|'birthday', kicker, title: [lines], big, sub, line }
+const GOLD = '#F2C14E';
+function star5(ctx, x, y, r, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fill();
+}
+function flake(ctx, x, y, r) {
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+    ctx.moveTo(0, -r * 0.55); ctx.lineTo(-r * 0.25, -r * 0.8); ctx.moveTo(0, -r * 0.55); ctx.lineTo(r * 0.25, -r * 0.8); ctx.stroke();
+  }
+  ctx.restore();
+}
+function burst(ctx, x, y, r, R, color) {
+  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineCap = 'round';
+  const n = 18 + (R() * 10 | 0);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2 + R() * 0.15, r0 = r * (0.18 + R() * 0.12), r1 = r * (0.75 + R() * 0.3);
+    ctx.globalAlpha = 0.55 + R() * 0.45; ctx.lineWidth = 3 + R() * 4;
+    ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * (r1 + 10), y + Math.sin(a) * (r1 + 10), 4 + R() * 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function crescent(ctx, x, y, r) {
+  ctx.save(); ctx.fillStyle = GOLD; ctx.shadowColor = 'rgba(242,193,78,.6)'; ctx.shadowBlur = 40;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = 'destination-out'; ctx.shadowBlur = 0;
+  ctx.beginPath(); ctx.arc(x + r * 0.42, y - r * 0.12, r * 0.86, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.fillStyle = GOLD; star5(ctx, x + r * 0.62, y - r * 0.05, r * 0.26, 0.3); ctx.restore();
+}
+function lantern(ctx, x, top, len, s, R) {
+  ctx.save(); ctx.strokeStyle = 'rgba(242,193,78,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + len); ctx.stroke();
+  const y = top + len, w = 46 * s, h = 86 * s;
+  ctx.fillStyle = GOLD; ctx.fillRect(x - w * 0.3, y, w * 0.6, 10 * s);
+  const g = ctx.createLinearGradient(0, y + 10 * s, 0, y + 10 * s + h); g.addColorStop(0, '#ffd77a'); g.addColorStop(1, '#c8102e');
+  ctx.fillStyle = g; ctx.shadowColor = 'rgba(255,200,90,.7)'; ctx.shadowBlur = 30 * s;
+  ctx.beginPath(); ctx.ellipse(x, y + 10 * s + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(11,11,13,.35)'; ctx.lineWidth = 2;
+  for (const k of [-0.25, 0, 0.25]) { ctx.beginPath(); ctx.ellipse(x, y + 10 * s + h / 2, w / 2 * Math.abs(k) * 2 || 1, h / 2, 0, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.fillStyle = GOLD; ctx.fillRect(x - w * 0.22, y + 10 * s + h - 2, w * 0.44, 9 * s); ctx.fillRect(x - 2, y + 19 * s + h, 4, 22 * s);
+  ctx.restore();
+}
+function egg(ctx, x, y, r, rot, c1, c2) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.beginPath(); ctx.ellipse(0, 0, r * 0.75, r, 0, 0, Math.PI * 2); ctx.fillStyle = c1; ctx.fill(); ctx.clip();
+  ctx.strokeStyle = c2; ctx.lineWidth = r * 0.16;
+  for (const yy of [-0.35, 0.1]) { ctx.beginPath(); for (let i = 0; i <= 12; i++) { const xx = -r + i * r / 6; ctx.lineTo(xx, yy * r + (i % 2 ? -r * 0.12 : r * 0.12)); } ctx.stroke(); }
+  ctx.fillStyle = c2; for (const [dx, dy] of [[-0.3, 0.55], [0.3, 0.55], [0, 0.75]]) { ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.08, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
+function confetti(ctx, W, H, R, n) {
+  const cols = [RED, '#fff', GOLD, '#ff5a6e'];
+  for (let i = 0; i < n; i++) {
+    ctx.save(); ctx.translate(R() * W, R() * H); ctx.rotate(R() * Math.PI); ctx.globalAlpha = 0.5 + R() * 0.5; ctx.fillStyle = cols[i % 4];
+    if (R() < 0.5) ctx.fillRect(-10, -4, 20, 8); else { ctx.beginPath(); ctx.arc(0, 0, 5 + R() * 4, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+}
+function decorate(ctx, W, H, theme, R, story) {
+  ctx.save();
+  if (theme === 'xmas') {
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 26; i++) { ctx.globalAlpha = 0.25 + R() * 0.6; flake(ctx, R() * W, R() * H, 12 + R() * 26); }
+    ctx.globalAlpha = 1; ctx.fillStyle = GOLD;
+    for (let i = 0; i < 40; i++) { ctx.globalAlpha = 0.3 + R() * 0.7; star5(ctx, R() * W, R() * H * 0.7, 3 + R() * 7, R()); }
+    // string of lights along the top
+    ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let x = -20; x <= W + 20; x += 20) ctx.lineTo(x, 40 + Math.sin(x / W * Math.PI * 3) * 28); ctx.stroke();
+    for (let x = 30, i = 0; x < W; x += 70, i++) { const y = 46 + Math.sin(x / W * Math.PI * 3) * 28; ctx.fillStyle = [GOLD, RED, '#fff'][i % 3]; ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 18; ctx.beginPath(); ctx.ellipse(x, y + 14, 9, 13, 0, 0, Math.PI * 2); ctx.fill(); }
+  } else if (theme === 'newyear') {
+    const spots = [[0.18, 0.16, 190], [0.8, 0.12, 230], [0.62, 0.32, 150], [0.12, 0.42, 130], [0.88, 0.5, 120]];
+    spots.forEach(([x, y, r], i) => burst(ctx, x * W, y * H, r * (story ? 1 : 0.8), R, [GOLD, '#fff', RED, GOLD, '#ff5a6e'][i]));
+    ctx.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { ctx.globalAlpha = R() * 0.8; ctx.fillRect(R() * W, R() * H * 0.6, 3, 3); }
+  } else if (theme === 'eid') {
+    crescent(ctx, W * 0.78, H * (story ? 0.13 : 0.15), story ? 90 : 70);
+    [[0.12, 0, 0.13], [0.24, 0, 0.07], [0.36, 0, 0.17], [0.64, 0, 0.1]].forEach(([x, , l], i) => lantern(ctx, x * W, 0, l * H, story ? 1.25 : 1, R));
+    ctx.fillStyle = GOLD; for (let i = 0; i < 46; i++) { ctx.globalAlpha = 0.25 + R() * 0.7; star5(ctx, R() * W, R() * H * 0.65, 3 + R() * 6, R()); }
+  } else if (theme === 'easter') {
+    const C = [['#C8102E', '#fff'], ['#fff', '#C8102E'], ['#F2C14E', '#7E0718'], ['#1b1b20', '#F2C14E']];
+    const pos = [[0.1, 0.12], [0.9, 0.1], [0.08, 0.5], [0.92, 0.56], [0.12, 0.8], [0.88, 0.82]];
+    pos.forEach(([x, y], i) => { const c = C[i % 4]; egg(ctx, x * W, y * H, (story ? 70 : 56) + R() * 20, (R() - 0.5) * 0.8, c[0], c[1]); });
+  } else {
+    confetti(ctx, W, H, R, theme === 'birthday' ? 160 : 120);
+    if (theme === 'jubilee') { ctx.fillStyle = GOLD; for (let i = 0; i < 30; i++) { ctx.globalAlpha = 0.4 + R() * 0.6; star5(ctx, R() * W, R() * H * 0.6, 4 + R() * 8, R()); } }
+  }
+  ctx.restore();
+}
+export function greeting(canvas, o, { format = 'story', photo = null } = {}) {
+  const { W, H, ctx, story } = setup(canvas, format), R = rng(o.seed || o.theme);
+  if (photo) { cover(ctx, photo, 0, 0, W, H); const sh = ctx.createLinearGradient(0, 0, 0, H); sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(0.5, 'rgba(0,0,0,.55)'); sh.addColorStop(1, 'rgba(0,0,0,.75)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H); }
+  else {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, o.theme === 'eid' ? '#12131c' : '#1a0206'); g.addColorStop(0.6, INK); g.addColorStop(1, '#2A0208');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const rg = ctx.createRadialGradient(W / 2, H * 0.45, 30, W / 2, H * 0.45, H * 0.55); rg.addColorStop(0, 'rgba(200,16,46,.5)'); rg.addColorStop(1, 'rgba(200,16,46,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+  const theme = o.theme === 'ramazan' || o.theme === 'kurban' ? 'eid' : o.theme;
+  decorate(ctx, W, H, theme, R, story);
+  // the text block is measured first, then drawn centred between the top and the footer band
+  const block = draw => {
+    let y = 0;
+    if (logo) { const lh = story ? 360 : 230, lw = lh * logo.width / logo.height; if (draw) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 40; ctx.drawImage(logo, (W - lw) / 2, draw + y, lw, lh); ctx.restore(); } y += lh + (story ? 110 : 60); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    if (o.kicker) { ctx.fillStyle = GOLD; fitText(ctx, o.kicker.toUpperCase(), W - 200, story ? 60 : 46, 600); if (draw) ctx.fillText(o.kicker.toUpperCase(), W / 2, draw + y); y += story ? 46 : 32; }
+    ctx.fillStyle = '#fff';
+    for (const l of o.title) {
+      const ts = fitText(ctx, l.toUpperCase(), W - 120, story ? 220 : 160);
+      if (draw) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 24; ctx.fillText(l.toUpperCase(), W / 2, draw + y + ts * 0.82); ctx.restore(); } y += ts * 0.92;
+    }
+    if (o.big != null) {
+      const big = String(o.big).toUpperCase(), bs = fitText(ctx, big, W - 200, story ? 330 : 230);
+      if (draw) { ctx.lineWidth = 10; ctx.strokeStyle = RED; ctx.strokeText(big, W / 2, draw + y + bs * 0.86);
+        const gg = ctx.createLinearGradient(0, draw + y, 0, draw + y + bs); gg.addColorStop(0, '#ffe39a'); gg.addColorStop(1, GOLD); ctx.fillStyle = gg; ctx.fillText(big, W / 2, draw + y + bs * 0.86); }
+      y += bs * 0.95;
+    }
+    if (o.sub) { ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = `600 ${story ? 66 : 50}px ${COND}`; for (const l of wrapLines(ctx, o.sub, W - 160)) { y += story ? 82 : 60; if (draw) ctx.fillText(l, W / 2, draw + y); } }
+    return y;
+  };
+  const top = story ? 120 : 70, bottom = H - (story ? 190 : 140) - (story ? 60 : 40), hgt = block(0);
+  block(Math.max(top, top + (bottom - top - hgt) / 2));
+  foot(ctx, W, H, story, R, o.line);
+}
+function wrapLines(ctx, text, maxW) {
+  const out = []; let cur = '';
+  for (const w of String(text).split(/\s+/)) { const tryL = cur ? cur + ' ' + w : w; if (ctx.measureText(tryL).width > maxW && cur) { out.push(cur); cur = w; } else cur = tryL; }
+  if (cur) out.push(cur); return out.slice(0, 3);
+}
+
 // ---------- LIST: a ranking (league table, top scorers) ----------
 // o: { seed, kicker, sub, head: [labels], rows: [{ cells: [..], us }], line }   first cell = rank, second = name
 export function list(canvas, o, { format = 'story', photo = null } = {}) {

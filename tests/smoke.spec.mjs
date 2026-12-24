@@ -303,6 +303,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(150); check(await
   check(size > 20000, 'PowerPoint file made: ' + size); }
 // share module: the admin makes club graphics
 await go('share'); check(await page.locator('.gfx-t').count() >= 9, 'admin sees club and own graphics');
+await go('gfx/fest'); await page.waitForSelector('#gc'); await page.waitForTimeout(400); check(await page.locator('#gi option').count() === 7 && await page.$eval('#gc', c => c.width === 1080), 'special-day graphics: seven occasions');
 await go('gfx/mystats'); const who = await page.locator('#gw option').count(); check(who >= 10, 'admin picks any player for a personal graphic');
 await page.selectOption('#gw', { index: 2 }); await page.waitForTimeout(150); check(await canvasShot('g-other') > 10000, 'graphic for another player drawn');
 for (const k of ['end', 'motm', 'table', 'scorers', 'award']) { await go('gfx/' + k); check(await canvasShot('g-' + k) > 10000, k + ' graphic drawn'); }

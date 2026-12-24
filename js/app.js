@@ -715,6 +715,12 @@ const GFX_T = [
     draw: (G, cv, id, o) => { const a = S.seasonAwards().find(x => x.k === id), w = a.top.filter(x => x.win), v = w[0].val;
       const val = a.unit === 'min' ? `${v}'` : a.unit === 'x' ? `${v}×` : String(v), lbl = { goals: 'Tore', assists: 'Vorlagen', trainings: 'Trainings', pts: 'Punkte', min: 'Minuten', x: 'Spieler des Spiels' }[a.unit];
       G.poster(cv, { seed: 'aw' + id, kicker: DE('aw_' + id).toUpperCase(), sub: `SAISON-AWARD ${seasonLbl()}`, icon: a.ic === 'tips' ? ICONS.tips : IC[a.ic], title: w.map(x => x.name).join(' & '), value: val, valueLabel: lbl, line: DE('aw_' + id + '_d') }, o); } },
+  { k: 'fest', staff: 1, ic: 'star',
+    items: () => feasts().map(f => ({ id: f.id, label: t('fest_' + f.id) + (f.now ? ` · ${t('fest_now')}` : f.day ? ` · ${fmtDate(f.day)}` : '') })),
+    draw: (G, cv, id, o) => { const f = feasts().find(x => x.id === id), x = festText(id, f), cap = (gfx.caption || '').trim();
+      if (id === 'birthday') { if (cap) x.title = ['Alles Gute', cap]; }
+      else if (cap) x.line = cap;
+      G.greeting(cv, { seed: 'fest' + id, theme: id, ...x }, o); } },
   { k: 'photo', ic: 'img',
     items: () => [{ id: 'photo', label: t('gfx_t_photo') }],
     draw: (G, cv, id, o, u) => G.photoFrame(cv, { photo: o.photo, caption: gfx.caption || '', name: u.name, style: gfx.pstyle || 'club', seed: 'ph' + u.id }, o) },
@@ -744,6 +750,44 @@ const GFX_T = [
     draw: (G, cv, id, o, u) => { const rows = S.iqLeague(+id), i = rows.findIndex(r => r.pid === u.id);
       G.poster(cv, { seed: 'iq' + id + u.id, kicker: 'FUSSBALL-IQ', sub: `WOCHE AB ${deDate(S.weekStart(+id))}`, icon: IC.bulb, title: u.name, value: rows[i].points, valueLabel: `Punkte · Platz ${i + 1} von ${rows.length}`, line: 'Taktik-Spiele in der TTSC-App' }, o); } },
 ];
+// special days for the greeting graphics. Bayram dates come from the Diyanet calendar (moon based, so a table:
+// 2027 confirmed, 2028 calculated in advance — check and add the next years when they are published)
+const BAYRAM = { ramazan: ['2027-03-09', '2028-02-26'], kurban: ['2027-05-16', '2028-05-05'] };
+function easterIso(y) { // Gregorian Easter Sunday (anonymous algorithm)
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+}
+const isoAdd = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+// each feast: the window when it is "now" (shown first in the list) and the day itself
+function feasts() {
+  const today = S.TODAY(), y = +today.slice(0, 4), out = [];
+  const add = (id, day, from, to) => out.push({ id, day, from, to });
+  for (const yy of [y, y + 1]) {
+    add('xmas', `${yy}-12-24`, `${yy}-12-01`, `${yy}-12-26`);
+    add('newyear', `${yy + 1}-01-01`, `${yy}-12-27`, `${yy + 1}-01-10`);
+    const es = easterIso(yy); add('easter', es, isoAdd(es, -7), isoAdd(es, 1));
+  }
+  for (const k of ['ramazan', 'kurban']) for (const d of BAYRAM[k]) add(k, d, isoAdd(d, -3), isoAdd(d, k === 'kurban' ? 3 : 2));
+  const next = {};
+  for (const f of out.filter(f => f.to >= today).sort((a, b) => a.from.localeCompare(b.from))) if (!next[f.id]) next[f.id] = f;
+  const list = ['xmas', 'newyear', 'easter', 'ramazan', 'kurban'].map(id => next[id] || { id }).map(f => ({ ...f, now: !!f.from && f.from <= today && today <= f.to }));
+  list.sort((a, b) => (b.now - a.now) || (a.from || '9').localeCompare(b.from || '9'));
+  return [...list, { id: 'jubilee', now: false }, { id: 'birthday', now: false }];
+}
+const festText = (id, f) => {
+  const club = CLUB.name.toUpperCase(), y = +(f?.day || S.TODAY()).slice(0, 4), years = new Date().getFullYear() - CLUB.founded;
+  return {
+    xmas: { kicker: `${club} wünscht`, title: ['Frohe', 'Weihnachten'], sub: 'und besinnliche Feiertage', line: 'Danke an alle Spieler, Mitglieder, Fans & Sponsoren!' },
+    newyear: { kicker: `${club} wünscht`, title: ['Frohes neues Jahr'], big: y, sub: 'Guten Rutsch und ein erfolgreiches Jahr!', line: 'Gemeinsam stark – auch im neuen Jahr!' },
+    easter: { kicker: `${club} wünscht`, title: ['Frohe', 'Ostern'], sub: 'Schöne Feiertage an alle!', line: 'Euer ' + CLUB.name },
+    ramazan: { kicker: 'Bayramınız mübarek olsun', title: ['Ramazan', 'Bayramı'], sub: 'Frohes Zuckerfest an alle, die feiern!', line: 'Euer ' + CLUB.name },
+    kurban: { kicker: 'Bayramınız mübarek olsun', title: ['Kurban', 'Bayramı'], sub: 'Frohes Opferfest an alle, die feiern!', line: 'Euer ' + CLUB.name },
+    jubilee: { kicker: `Seit ${CLUB.founded}`, title: ['Wir feiern'], big: `${years} Jahre`, sub: CLUB.name, line: 'Danke an alle, die den Verein tragen!' },
+    birthday: { kicker: 'Happy Birthday', title: ['Alles Gute'], sub: 'zum Geburtstag!', line: 'Dein ' + CLUB.name },
+  }[id];
+};
 const DAYS_DE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const gfxFor = u => GFX_T.filter(g => (!g.staff || S.isStaff(u)) && (!g.plays || S.isPlaying(u) || S.isAdmin(u)));
 // whose personal graphic: the admin picks any club person (players only for "my season"), everyone else is himself
@@ -776,6 +820,7 @@ function viewGfx(kind, u) {
     ${gfx.photo ? `<button class="btn danger-ghost block" data-act="gfx-nophoto">${ic('x')} ${t('gfx_nophoto')}</button>` : ''}
     ${g.k === 'photo' ? `<div class="seg">${['club', 'plain'].map(v => `<button class="${(gfx.pstyle || 'club') === v ? 'on' : ''}" data-act="gfx-pstyle" data-v="${v}">${t('story_style_' + v)}</button>`).join('')}</div>
       <label class="fld"><input id="gcap" maxlength="120" placeholder="${t('story_cap_ph')}" value="${esc(gfx.caption || '')}"></label>` : ''}
+    ${g.k === 'fest' ? `<label class="fld"><span>${t(gfx.item === 'birthday' ? 'fest_name' : 'fest_line')}</span><input id="gcap" maxlength="${gfx.item === 'birthday' ? 40 : 90}" placeholder="${esc(gfx.item === 'birthday' ? t('fest_name_ph') : festText(gfx.item, feasts().find(x => x.id === gfx.item))?.line || '')}" value="${esc(gfx.caption || '')}"></label>` : ''}
     <p class="small muted">${t('gfx_hint')}</p>
     <button class="btn block" data-act="gfx-story">${ic('img')} ${t('story_from_gfx')}</button>
     <div class="sheet-btns" id="gfx-btns"><button class="btn" data-act="gfx-save">${ic('down')} ${t('gfx_save')}</button><button class="btn primary" data-act="gfx-share">${ic('share')} ${t('gfx_share')}</button></div>${jumpShare('gfx-btns')}`;
@@ -1970,7 +2015,7 @@ document.addEventListener('click', ev => {
 document.addEventListener('change', ev => {
   const c = ev.target.closest('[data-act-change]'); if (!c) return;
   if (c.dataset.actChange === 'role') S.setRole(c.dataset.id, c.value);
-  if (c.dataset.actChange === 'gfx-item') { gfx.item = c.value; render(); }
+  if (c.dataset.actChange === 'gfx-item') { gfx.item = c.value; if (location.hash === '#/gfx/fest') gfx.caption = ''; render(); }
   if (c.dataset.actChange === 'gfx-who') { gfx.who = c.value; gfx.item = null; render(); }
   if (c.dataset.actChange === 'plays') S.setPlays(c.dataset.id, c.checked);
 });
