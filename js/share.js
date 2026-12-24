@@ -4,6 +4,19 @@
 
 const RED = '#C8102E', DEEP = '#7E0718', INK = '#0B0B0D';
 const COND = '"Barlow Condensed", "Arial Narrow", sans-serif';
+const GOLD = '#F2C14E', FOOT = 'TTSC BUCHEN E.V. · SEIT 1972';
+// the club slogan picked in the studio (empty = none); it goes in front of the club line at the bottom
+let SLOGAN = '';
+export const setSlogan = v => { SLOGAN = String(v || '').toUpperCase(); };
+function clubLine(ctx, x, y, { align = 'left', size = 34, maxW = 940, alpha = 0.75, sloganColor = GOLD } = {}) {
+  ctx.save(); ctx.textAlign = 'left';
+  const parts = SLOGAN ? [[SLOGAN, sloganColor, 1], ['  ·  ' + FOOT, '#fff', alpha]] : [[FOOT, '#fff', alpha]];
+  let sz = size, w;
+  for (;;) { ctx.font = `600 ${sz}px ${COND}`; w = parts.reduce((a, [t]) => a + ctx.measureText(t).width, 0); if (w <= maxW || sz <= 18) break; sz -= 2; }
+  let cx = align === 'center' ? x - w / 2 : x;
+  for (const [t, c, a] of parts) { ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillText(t, cx, y); cx += ctx.measureText(t).width; }
+  ctx.restore();
+}
 const DAYS = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];
 
 let logo = null;
@@ -103,7 +116,7 @@ export function matchday(canvas, e, { format = 'story', photo = null, opp = null
   const story = format === 'story', [a, b] = homeAway(e), rh = story ? 118 : 92, gap = story ? 46 : 28, y0 = botY + (story ? 110 : 70);
   ribbon(ctx, W, y0, rh, a, a === 'TTSC BUCHEN' ? RED : '#2a2a2e', a, a === 'TTSC BUCHEN', opp);
   ribbon(ctx, W, y0 + rh + gap, rh, b, b === 'TTSC BUCHEN' ? RED : '#2a2a2e', b, b === 'TTSC BUCHEN', opp);
-  if (story) { ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `600 34px ${COND}`; ctx.textAlign = 'left'; ctx.fillText('TTSC BUCHEN E.V. · SEIT 1972', pad, H - 54); }
+  if (story) clubLine(ctx, pad, H - 54, { maxW: W - pad * 2 });
 }
 
 // ---------- ENDSTAND ----------
@@ -174,7 +187,7 @@ function foot(ctx, W, H, story, R, line) {
   const y = H - (story ? 190 : 140); tornBand(ctx, W, y, H, 'top', 'rgba(11,11,13,.86)', R);
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (line) { fitText(ctx, line, W - 140, story ? 52 : 44); ctx.fillText(line, W / 2, y + (story ? 80 : 62)); }
-  ctx.globalAlpha = 0.7; ctx.font = `600 ${story ? 34 : 28}px ${COND}`; ctx.fillText('TTSC BUCHEN E.V. · SEIT 1972', W / 2, H - (story ? 50 : 36)); ctx.globalAlpha = 1;
+  clubLine(ctx, W / 2, H - (story ? 50 : 36), { align: 'center', size: story ? 34 : 28, maxW: W - 120, alpha: 0.7 });
 }
 // round medal with a line icon (24×24 SVG path) inside
 function medal(ctx, x, y, r, path) {
@@ -219,8 +232,7 @@ export function poster(canvas, o, { format = 'story', photo = null } = {}) {
 }
 
 // ---------- GREETING: special days (Christmas, New Year, Bayram, Easter, club anniversary, birthday) ----------
-// o: { seed, theme: 'xmas'|'newyear'|'eid'|'easter'|'jubilee'|'birthday', kicker, title: [lines], big, sub, line }
-const GOLD = '#F2C14E';
+// o: { seed, theme: 'xmas'|'newyear'|'eid'|'easter'|'jubilee'|'birthday', kicker, title: [lines], big, sub, line, date }
 function star5(ctx, x, y, r, rot = 0) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
@@ -404,7 +416,7 @@ export function photoFrame(canvas, { photo = null, caption = '', name = '', styl
     tornBand(ctx, W, y, H, 'top', 'rgba(200,16,46,.93)', R);
     ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
     if (cap) { const lines = wrap(ctx, cap.toUpperCase(), W - 120, story ? 86 : 72, 2); lines.forEach((l, i) => ctx.fillText(l, 60, y + (story ? 120 : 100) + i * (story ? 92 : 76))); }
-    ctx.font = `600 ${story ? 34 : 28}px ${COND}`; ctx.globalAlpha = 0.85; ctx.fillText('TTSC BUCHEN E.V. · SEIT 1972', 60, H - (story ? 44 : 34)); ctx.globalAlpha = 1;
+    clubLine(ctx, 60, H - (story ? 44 : 34), { size: story ? 34 : 28, maxW: W - 120, alpha: 0.85, sloganColor: '#fff' });
     ctx.lineWidth = 14; ctx.strokeStyle = RED; ctx.strokeRect(7, 7, W - 14, y + 30);
   } else {
     const g = ctx.createLinearGradient(0, H * 0.6, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.7)'); ctx.fillStyle = g; ctx.fillRect(0, H * 0.6, W, H * 0.4);

@@ -4,6 +4,7 @@ export const CLUB = {
   name: 'TTSC Buchen',            // full name, on graphics and texts
   short: 'TTSC',                  // short name, in score lines
   founded: 1972,
+  slogans: ['Wir lieben Fußball', 'Ein Team, eine Leidenschaft'],   // can go at the bottom of every studio graphic
   crest: 'assets/logo.png',
   league: 'Kreisklasse A · Kreis Buchen',   // shown until the fussball.de table brings its own name
   formation: [1, 4, 2, 3, 1],      // goalkeeper, defence, midfield lines, attack — used for "team of the week"

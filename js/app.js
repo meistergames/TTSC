@@ -817,6 +817,7 @@ function viewGfx(kind, u) {
     ${items.length > 1 ? `<label class="fld"><select id="gi" data-act-change="gfx-item">${items.map(x => `<option value="${x.id}" ${x.id === gfx.item ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>` : ''}
     <div class="seg" id="gf">${['story', 'post'].map(f => `<button class="${gfx.format === f ? 'on' : ''}" data-act="gfx-format" data-v="${f}">${f === 'story' ? 'Story 9:16' : 'Post 4:5'}</button>`).join('')}</div>
     <div class="gfx-wrap"><canvas id="gc"></canvas></div>
+    ${(CLUB.slogans || []).length ? `<div class="seg gfx-slo"><span>${t('gfx_slogan')}</span>${['none', ...CLUB.slogans].map(v => `<button class="${(gfxSlogan() || 'none') === v ? 'on' : ''}" data-act="gfx-slogan" data-v="${esc(v)}">${v === 'none' ? t('gfx_slogan_none') : esc(v)}</button>`).join('')}</div>` : ''}
     <label class="btn block"><input type="file" accept="image/*" id="gp" hidden>${ic('img')} ${t('gfx_photo')}</label>
     ${gfx.photo ? `<button class="btn danger-ghost block" data-act="gfx-nophoto">${ic('x')} ${t('gfx_nophoto')}</button>` : ''}
     ${g.k === 'photo' ? `<div class="seg">${['club', 'plain'].map(v => `<button class="${(gfx.pstyle || 'club') === v ? 'on' : ''}" data-act="gfx-pstyle" data-v="${v}">${t('story_style_' + v)}</button>`).join('')}</div>
@@ -838,7 +839,7 @@ function jumpShare(target) {
 }
 async function drawGfx(g, u) {
   const cv = $('#gc'); if (!cv) return;
-  const G = await import('./share.js'); await G.ready();
+  const G = await import('./share.js'); await G.ready(); G.setSlogan(gfxSlogan());
   const e = S.event(gfx.item);
   if ((g.k === 'pre' || g.k === 'end') && e && !(gfx.item in oppLogos)) {
     oppLogos[gfx.item] = null; const url = await S.clubLogo(e.opponent).catch(() => null);
@@ -1746,6 +1747,8 @@ function addPlayerSheet(role = 'player', admin = false) {
 }
 // Instagram graphics (js/share.js), loaded only when needed
 let gfx = { kind: null, format: 'story', photo: null };
+// club slogan at the bottom of the graphics: the last choice is kept on the phone ('none' = without); first slogan by default
+const gfxSlogan = () => { const v = S.pref('gfx-slogan'), L = CLUB.slogans || []; return v === 'none' ? '' : L.includes(v) ? v : (L[0] || ''); };
 async function graphicSheet(eid) {
   const e = S.event(eid); if (!e) return;
   const G = await import('./share.js'); await G.ready();
@@ -1973,6 +1976,7 @@ document.addEventListener('click', ev => {
     case 'menu-close': $('#drawer')?.classList.remove('open'); break;
     case 'slide-del': if (b.dataset.sure) { S.deleteSlide(b.dataset.id); render(); } else { b.dataset.sure = '1'; b.textContent = t('task_sure'); } break;
     case 'gfx-pstyle': gfx.pstyle = b.dataset.v; render(); break;
+    case 'gfx-slogan': S.setPref('gfx-slogan', b.dataset.v); render(); break;
     case 'gfx-story': { const cv = $('#gc'); if (!cv) break; b.disabled = true;
       import('./share.js').then(G => G.toJpeg(cv)).then(blob => S.postStory(blob, '')).then(() => { toast(t('story_posted')); location.hash = '#/'; })
         .catch(() => { b.disabled = false; toast(t('story_fail')); }); break; }
