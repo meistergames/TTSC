@@ -339,6 +339,12 @@ export function greeting(canvas, o, { format = 'story', photo = null } = {}) {
       y += bs * 0.95;
     }
     if (o.sub) { ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.font = `600 ${story ? 66 : 50}px ${COND}`; for (const l of wrapLines(ctx, o.sub, W - 160)) { y += story ? 82 : 60; if (draw) ctx.fillText(l, W / 2, draw + y); } }
+    if (o.date) { // the day of the post, in a small gold-edged pill
+      y += story ? 70 : 46; ctx.font = `700 ${story ? 50 : 40}px ${COND}`; const tw = ctx.measureText(o.date).width + (story ? 64 : 48), th = story ? 76 : 60;
+      if (draw) { ctx.save(); ctx.beginPath(); ctx.roundRect((W - tw) / 2, draw + y, tw, th, th / 2); ctx.fillStyle = 'rgba(11,11,13,.6)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = GOLD; ctx.stroke();
+        ctx.fillStyle = GOLD; ctx.textBaseline = 'middle'; ctx.fillText(o.date, W / 2, draw + y + th / 2 + 2); ctx.restore(); }
+      y += th;
+    }
     return y;
   };
   const top = story ? 120 : 70, bottom = H - (story ? 190 : 140) - (story ? 60 : 40), hgt = block(0);

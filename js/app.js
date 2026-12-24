@@ -716,11 +716,12 @@ const GFX_T = [
       const val = a.unit === 'min' ? `${v}'` : a.unit === 'x' ? `${v}×` : String(v), lbl = { goals: 'Tore', assists: 'Vorlagen', trainings: 'Trainings', pts: 'Punkte', min: 'Minuten', x: 'Spieler des Spiels' }[a.unit];
       G.poster(cv, { seed: 'aw' + id, kicker: DE('aw_' + id).toUpperCase(), sub: `SAISON-AWARD ${seasonLbl()}`, icon: a.ic === 'tips' ? ICONS.tips : IC[a.ic], title: w.map(x => x.name).join(' & '), value: val, valueLabel: lbl, line: DE('aw_' + id + '_d') }, o); } },
   { k: 'fest', staff: 1, ic: 'star',
-    items: () => feasts().map(f => ({ id: f.id, label: t('fest_' + f.id) + (f.now ? ` · ${t('fest_now')}` : f.day ? ` · ${fmtDate(f.day)}` : '') })),
+    items: () => feasts().map(f => ({ id: f.id, label: t('fest_' + f.id) })),
     draw: (G, cv, id, o) => { const f = feasts().find(x => x.id === id), x = festText(id, f), cap = (gfx.caption || '').trim();
       if (id === 'birthday') { if (cap) x.title = ['Alles Gute', cap]; }
       else if (cap) x.line = cap;
-      G.greeting(cv, { seed: 'fest' + id, theme: id, ...x }, o); } },
+      if (gfx.fdate == null) gfx.fdate = S.TODAY();
+      G.greeting(cv, { seed: 'fest' + id, theme: id, ...x, date: gfx.fdate ? deDate(gfx.fdate) : '' }, o); } },
   { k: 'photo', ic: 'img',
     items: () => [{ id: 'photo', label: t('gfx_t_photo') }],
     draw: (G, cv, id, o, u) => G.photoFrame(cv, { photo: o.photo, caption: gfx.caption || '', name: u.name, style: gfx.pstyle || 'club', seed: 'ph' + u.id }, o) },
@@ -821,6 +822,7 @@ function viewGfx(kind, u) {
     ${g.k === 'photo' ? `<div class="seg">${['club', 'plain'].map(v => `<button class="${(gfx.pstyle || 'club') === v ? 'on' : ''}" data-act="gfx-pstyle" data-v="${v}">${t('story_style_' + v)}</button>`).join('')}</div>
       <label class="fld"><input id="gcap" maxlength="120" placeholder="${t('story_cap_ph')}" value="${esc(gfx.caption || '')}"></label>` : ''}
     ${g.k === 'fest' ? `<label class="fld"><span>${t(gfx.item === 'birthday' ? 'fest_name' : 'fest_line')}</span><input id="gcap" maxlength="${gfx.item === 'birthday' ? 40 : 90}" placeholder="${esc(gfx.item === 'birthday' ? t('fest_name_ph') : festText(gfx.item, feasts().find(x => x.id === gfx.item))?.line || '')}" value="${esc(gfx.caption || '')}"></label>` : ''}
+    ${g.k === 'fest' ? `<label class="fld"><span>${t('fest_date')}</span><input id="gdate" type="date" value="${esc(gfx.fdate ?? S.TODAY())}"></label>` : ''}
     <p class="small muted">${t('gfx_hint')}</p>
     <button class="btn block" data-act="gfx-story">${ic('img')} ${t('story_from_gfx')}</button>
     <div class="sheet-btns" id="gfx-btns"><button class="btn" data-act="gfx-save">${ic('down')} ${t('gfx_save')}</button><button class="btn primary" data-act="gfx-share">${ic('share')} ${t('gfx_share')}</button></div>${jumpShare('gfx-btns')}`;
@@ -843,6 +845,7 @@ async function drawGfx(g, u) {
     if (url) oppLogos[gfx.item] = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = url; });
   }
   g.draw(G, cv, gfx.item, { format: gfx.format, photo: gfx.photo }, gfxSubject(g, u));
+  const gd = $('#gdate'); if (gd) gd.oninput = () => { gfx.fdate = gd.value; g.draw(G, cv, gfx.item, { format: gfx.format, photo: gfx.photo }, gfxSubject(g, u)); };
   const cap = $('#gcap'); if (cap) cap.oninput = () => { gfx.caption = cap.value; g.draw(G, cv, gfx.item, { format: gfx.format, photo: gfx.photo }, gfxSubject(g, u)); };
   const p = $('#gp'); if (p) p.onchange = ev => { const f = ev.target.files[0]; if (!f) return; const i = new Image(); i.onload = () => { gfx.photo = i; render(); }; i.src = URL.createObjectURL(f); };
   gfx.name = `ttsc-${g.k}-${gfx.item}-${gfx.format}.png`.replace(/[^a-z0-9.-]/gi, '-');
