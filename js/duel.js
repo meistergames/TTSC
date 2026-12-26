@@ -125,16 +125,17 @@ let cur = null;
 // match music: one song that loops quietly under the whistle and crowd sounds; on/off is kept on the phone
 const music = { a: null, src: '' };
 const musicOn = () => S.pref('duel-music') !== 'off';
-function musicPlay(kind = music.kind || 'match') { // 'match' or 'chaos'
+function musicPlay(kind = music.kind || 'menu') { // 'menu' (locker room), 'match' or 'chaos'
   music.kind = kind;
   if (!musicOn()) return;
   const src = `assets/duel/music-${kind}.mp3`;
-  if (!music.a) { music.a = new Audio(); music.a.loop = true; music.a.volume = 0.32; music.a.preload = 'auto'; }
+  if (!music.a) { music.a = new Audio(); music.a.loop = true; music.a.preload = 'auto'; }
+  music.a.volume = kind === 'menu' ? 0.4 : 0.32;
   if (music.src !== src) { music.a.src = src; music.src = src; }
   music.a.play().catch(() => {});
 }
 function musicStop() { if (music.a) { music.a.pause(); music.a.currentTime = 0; } }
-const musicPause = () => { if (document.hidden && music.a) music.a.pause(); else if (!document.hidden && cur?.playing?.()) musicPlay(); };
+const musicPause = () => { if (document.hidden && music.a) music.a.pause(); else if (!document.hidden && cur) musicPlay(); };
 document.addEventListener('visibilitychange', musicPause);
 export function open(u) {
   cur?.close();
@@ -169,9 +170,9 @@ export function open(u) {
   const bar = (n, max) => `<span class="du-bar">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 
   function menu() {
-    cancelAnimationFrame(st.raf); st.game = null; musicStop();
+    cancelAnimationFrame(st.raf); st.game = null; musicPlay('menu');
     const r = record(), prof = S.duelOf(u.id), lv = CR.level(prof.xp), lo = CR.xpAt(lv), hi = CR.xpAt(lv + 1), opp = CR.opponent(prof);
-    el.innerHTML = `<div class="du-menu"><button class="du-x" data-d="x" aria-label="×">×</button>
+    el.innerHTML = `<div class="du-menu"><button class="du-x" data-d="x" aria-label="×">×</button><button class="du-x du-mus ${musicOn() ? '' : 'off'}" data-d="mus" aria-label="${t('du_music')}">♫</button>
       <h1>DÜELLO</h1>
       <div class="du-card du-me"><div class="du-me-row"><b class="du-lv">${t('du_lvl', { n: lv })}</b><span class="du-xp"><i style="width:${Math.round((prof.xp - lo) / (hi - lo) * 100)}%"></i></span><small>${prof.xp - lo} / ${hi - lo} XP</small></div>
         <div class="du-mv"><span>${t('du_mv')}</span><b>${CR.money(CR.marketValue(prof), locale())}</b></div></div>
@@ -344,7 +345,7 @@ export function open(u) {
 
   function result(s) {
     if (st.game !== s) return;
-    musicStop();
+    musicStop(); setTimeout(() => { if (!st.game && cur) musicPlay('menu'); }, 1800);
     const run = st.run, [a, b] = s.score, k = a > b ? 'w' : a === b ? 'd' : 'l';
     if (!run.career) saveRecord(k);
     st.game = null;
