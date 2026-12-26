@@ -122,6 +122,20 @@ async function shrink(file) {
 // the following camera for upright phones is switched off: the whole pitch is always shown (owner's choice)
 const CAMERA = false;
 let cur = null;
+// match music: one song that loops quietly under the whistle and crowd sounds; on/off is kept on the phone
+const music = { a: null, src: '' };
+const musicOn = () => S.pref('duel-music') !== 'off';
+function musicPlay(kind = music.kind || 'match') { // 'match' or 'chaos'
+  music.kind = kind;
+  if (!musicOn()) return;
+  const src = `assets/duel/music-${kind}.mp3`;
+  if (!music.a) { music.a = new Audio(); music.a.loop = true; music.a.volume = 0.32; music.a.preload = 'auto'; }
+  if (music.src !== src) { music.a.src = src; music.src = src; }
+  music.a.play().catch(() => {});
+}
+function musicStop() { if (music.a) { music.a.pause(); music.a.currentTime = 0; } }
+const musicPause = () => { if (document.hidden && music.a) music.a.pause(); else if (!document.hidden && cur?.playing?.()) musicPlay(); };
+document.addEventListener('visibilitychange', musicPause);
 export function open(u) {
   cur?.close();
   const el = document.createElement('div'); el.id = 'du'; el.className = 'du'; document.body.appendChild(el);
@@ -137,8 +151,8 @@ export function open(u) {
   const headOf = prof => { const h = prof.gear.head === 'toon' ? 'toon' : prof.gear.head ? 'photo' : anyPic() ? 'photo' : 'toon'; return h; };
   const headImg = prof => headOf(prof) === 'photo' ? ownImg() || me.img : null;
   const faceKey = () => S.duelHeadSrc(u.id) ? 'faceOwn' : 'face';
-  const close = () => { cancelAnimationFrame(st.raf); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); cur = null; };
-  cur = { close };
+  const close = () => { cancelAnimationFrame(st.raf); document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); el.remove(); cur = null; musicStop(); };
+  cur = { close, playing: () => !!st.game };
   const keys = {};
   const kd = e => { if (e.key === 'Escape') { st.game ? menu() : close(); return; } keys[e.code] = true; if (st.game && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); };
   const ku = e => { keys[e.code] = false; };
@@ -155,7 +169,7 @@ export function open(u) {
   const bar = (n, max) => `<span class="du-bar">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
 
   function menu() {
-    cancelAnimationFrame(st.raf); st.game = null;
+    cancelAnimationFrame(st.raf); st.game = null; musicStop();
     const r = record(), prof = S.duelOf(u.id), lv = CR.level(prof.xp), lo = CR.xpAt(lv), hi = CR.xpAt(lv + 1), opp = CR.opponent(prof);
     el.innerHTML = `<div class="du-menu"><button class="du-x" data-d="x" aria-label="×">×</button>
       <h1>DÜELLO</h1>
@@ -197,7 +211,8 @@ export function open(u) {
     const s = newState(football, { length: 180, target, mods: career ? [CR.statMods(prof.pts), opp.mods] : [] }), ai = {};
     const names = [`${me.name} · ${lv}`, career ? opp.name : t('du_cpu_name')], chaos = !career && st.mode === 'chaos';
     st.run = { career, opp, target, aiLv };
-    el.innerHTML = `<div class="du-stage"><canvas class="du-cv"></canvas><button class="du-x du-pause" data-d="menu" aria-label="×">×</button>
+    musicPlay(chaos ? 'chaos' : 'match');
+    el.innerHTML = `<div class="du-stage"><canvas class="du-cv"></canvas><button class="du-x du-pause" data-d="menu" aria-label="×">×</button><button class="du-x du-mus ${musicOn() ? '' : 'off'}" data-d="mus" aria-label="${t('du_music')}">♫</button>
       <p class="du-turn">${t('du_turn')}</p>
       <div class="du-fan">${[['confetti', '🎉'], ['horn', '📣'], ['boo', '👎'], ['cheer', '🙌']].map(([k, e]) => `<button data-f="${k}" aria-label="${t('du_fan_' + k)}">${e}</button>`).join('')}${chaos ? `<button data-f="throw" class="thr" aria-label="${t('du_throw')}">🎲<i>3</i></button>` : ''}</div>
       <div class="du-toast" aria-live="polite"></div>
@@ -329,6 +344,7 @@ export function open(u) {
 
   function result(s) {
     if (st.game !== s) return;
+    musicStop();
     const run = st.run, [a, b] = s.score, k = a > b ? 'w' : a === b ? 'd' : 'l';
     if (!run.career) saveRecord(k);
     st.game = null;
@@ -361,6 +377,7 @@ export function open(u) {
     const b = e.target.closest('[data-d]'); if (!b) return; const v = b.dataset.v;
     switch (b.dataset.d) {
       case 'x': close(); break;
+      case 'mus': { const on = !musicOn(); S.setPref('duel-music', on ? 'on' : 'off'); b.classList.toggle('off', !on); if (on) musicPlay(); else musicStop(); break; }
       case 'menu': menu(); break;
       case 'lvl': st.level = +v; S.setPref('duel-level', v); menu(); break;
       case 'target': st.target = +v; S.setPref('duel-target', v); menu(); break;

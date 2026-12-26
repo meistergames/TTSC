@@ -1002,3 +1002,6 @@ img.du-sw { object-fit: contain; } .sw-shoe { width: 46px; height: 28px; } .sw-b
 .seg.gfx-slo { flex-wrap: wrap; align-items: center; gap: 4px; }
 .seg.gfx-slo > span { width: 100%; font-size: 12px; color: var(--muted); padding: 2px 6px 0; }
 .seg.gfx-slo button { flex: 1 1 auto; }
+/* Düello: music on/off next to the pause button */
+.du .du-mus { right: 60px; font-size: 20px; }
+.du .du-mus.off { opacity: .45; text-decoration: line-through; }
